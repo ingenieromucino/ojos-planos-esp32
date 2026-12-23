@@ -1,0 +1,38 @@
+// Puente entre el codigo del monito y el simulador de la pagina.
+#include "monito.h"
+using namespace monito;
+
+static uint16_t fb[W * H];
+static uint32_t rgba[W * H];
+static App app;
+#define API extern "C" __attribute__((visibility("default")))
+
+API void iniciar(uint32_t seed) { app.begin(fb, seed); }
+API void reloj(int valid, int h, int m, int wd, int d, int mo) {
+  Clock c;
+  c.valid = valid, c.hour = h, c.minute = m, c.weekday = wd, c.day = d, c.month = mo;
+  app.setClock(c);
+}
+API void clima(int valid, int t, int hi, int lo, int rain, int code, int day) {
+  Weather w;
+  w.valid = valid, w.temp = t, w.max = hi, w.min = lo, w.rain = rain, w.code = code, w.day = day;
+  app.setWeather(w);
+}
+API void wifi(int s) { app.setWifi(Wifi(s)); }
+API void boton(int down, uint32_t ms) { app.button(down, ms); }
+API int pantalla() { return app.screen(); }
+API int emocion() { return app.emotion(); }
+API int brillo() { return app.brightness(); }
+API void ponerEmocion(int e) { app.setEmotion(Emotion(e)); }
+API void dormir() { app.rest(); }
+API void ponerPantalla(int s) { app.setScreen(Screen(s)); }
+// Dibuja y convierte a RGBA solo la zona que cambio, como hace la placa.
+API uint32_t* cuadro(uint32_t ms) {
+  const Rect r = app.frame(ms);
+  for (int y = r.y0; y < r.y1; y++)
+    for (int x = r.x0; x < r.x1; x++) {
+      const uint32_t p = fb[y * W + x], R = p >> 11, G = (p >> 5) & 63, B = p & 31;
+      rgba[y * W + x] = 0xFF000000u | (B << 3 | B >> 2) << 16 | (G << 2 | G >> 4) << 8 | (R << 3 | R >> 2);
+    }
+  return rgba;
+}

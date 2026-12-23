@@ -26,6 +26,12 @@ jobs:
       - run: pip install platformio==6.2.0
       - name: Compilar firmware
         run: pio run
+      - name: Compilar el simulador
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq clang lld
+          scripts/build_wasm.sh
+      - name: Pruebas sin placa
+        run: scripts/pruebas.sh
       - name: Armar la pagina
         run: scripts/build_site.sh
       - uses: actions/upload-pages-artifact@v5
@@ -34,7 +40,7 @@ jobs:
 
   publicar:
     needs: compilar
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/claude/cool-cori-riiwfz'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
       pages: write

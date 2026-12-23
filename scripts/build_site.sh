@@ -11,6 +11,7 @@ CORE="${PLATFORMIO_CORE_DIR:-$HOME/.platformio}"
 PY="${PIO_PYTHON:-python3}"
 
 rm -rf _site && mkdir -p _site/firmware .cache
+[ -f web/monito.wasm ] || scripts/build_wasm.sh
 cp -r web/. _site/
 
 TGZ=".cache/esp-web-tools-$EWT.tgz"

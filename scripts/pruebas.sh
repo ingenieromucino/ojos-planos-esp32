@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Pruebas sin placa. Requiere haber corrido antes `pio run` (baja las librerias).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+L=.pio/libdeps/monito; mkdir -p .cache
+IMPROV=3.1.1
+TGZ=".cache/improv-$IMPROV.tgz"
+[ -f "$TGZ" ] || curl -fsSL --retry 4 -o "$TGZ" "https://registry.npmjs.org/@improv-wifi/serial-sdk/-/serial-sdk-$IMPROV.tgz"
+rm -rf .cache/improv && mkdir .cache/improv && tar xzf "$TGZ" -C .cache/improv --strip-components=1
+# El paquete viene para empaquetadores; Node necesita modulos con extension
+sed -i -E 's#(from "\./[a-z/-]+)"#\1.js"#' .cache/improv/dist/util/*.js .cache/improv/dist/serial.js; sed -i 's/\.js\.js/.js/' .cache/improv/dist/serial.js
+echo '{"type":"module"}' > .cache/improv/dist/package.json
+g++ -std=gnu++17 -O1 -w -DFW_VERSION='"1.2.3"' -Ipruebas/falsos -Ilib/monito/src -I"$L/Improv/src" -I"$L/ArduinoJson/src" \
+  -o .cache/red_falsa pruebas/red_falsa.cpp src/red.cpp "$L/Improv/src/improv.cpp" -pthread &
+[ -f web/monito.wasm ] || scripts/build_wasm.sh
+node pruebas/monito.mjs
+wait $!
+node pruebas/improv.mjs .cache/red_falsa "$PWD/.cache/improv/dist/serial.js"

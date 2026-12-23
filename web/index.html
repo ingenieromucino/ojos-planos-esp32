@@ -1,6 +1,106 @@
 <!doctype html>
-<html lang="es"><meta charset="utf-8"><title>Monito de escritorio</title>
-<script type="module" src="esp-web-tools/install-button.js"></script>
-<h1>Monito de escritorio</h1>
-<esp-web-install-button manifest="manifest.json"></esp-web-install-button>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monito de escritorio · instálalo desde el navegador</title>
+<meta name="description" content="Un monito con ojos animados, hora y clima para la placa Waveshare ESP32-S3-LCD-2. Pruébalo aquí e instálalo por USB.">
+<meta name="theme-color" content="#35B5A4">
+<link rel="icon" href="icono.svg" type="image/svg+xml">
+<link rel="preload" href="fuentes/fredoka-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="estilo.css">
+<script type="module" src="simulador.js"></script>
+<script type="module" src="instalar.js"></script>
+</head>
+<body>
+<header class="hero" id="hero">
+  <div class="intro">
+    <h1>Un monito que te acompaña en el escritorio</h1>
+    <p>Mira, parpadea y cambia de humor. También te da la hora, la fecha y el clima de Zapopan. Vive en una placa Waveshare ESP32-S3-LCD-2.</p>
+    <a class="boton" href="#instalar">Instalar en mi placa</a>
+  </div>
+
+  <section class="simulador" aria-labelledby="sim-titulo">
+    <h2 id="sim-titulo" class="oculto">Simulador</h2>
+    <div class="placa">
+      <canvas id="pantalla" width="320" height="240" role="img" aria-label="Pantalla simulada del monito"></canvas>
+      <p id="sin-simulador" hidden>No se pudo cargar el simulador. La instalación funciona igual.</p>
+    </div>
+    <div class="mandos">
+      <button id="boot" type="button" class="boot">BOOT</button>
+      <p>Toque corto: cambia de pantalla.<br>Mantenlo 1 segundo: cambia de emoción.</p>
+    </div>
+    <div class="opciones">
+      <div role="group" aria-label="Pantalla" id="pantallas">
+        <button type="button" data-pantalla="0" aria-pressed="true">Monito</button>
+        <button type="button" data-pantalla="1" aria-pressed="false">Tablero</button>
+      </div>
+      <div role="group" aria-label="Emoción" id="emociones">
+        <button type="button" data-emocion="0" aria-pressed="true">Normal</button>
+        <button type="button" data-emocion="1" aria-pressed="false">Feliz</button>
+        <button type="button" data-emocion="2" aria-pressed="false">Sorprendido</button>
+        <button type="button" data-emocion="3" aria-pressed="false">Enojado</button>
+        <button type="button" data-emocion="4" aria-pressed="false">Sueño</button>
+      </div>
+      <label class="noche"><input type="checkbox" id="noche"> Ver cómo se pone de 11 pm a 7 am</label>
+    </div>
+    <p class="nota" id="nota-clima">Clima de ejemplo.</p>
+  </section>
+</header>
+
+<main>
+  <section id="instalar" aria-labelledby="ins-titulo">
+    <h2 id="ins-titulo">Instálalo por USB</h2>
+    <p class="aviso" id="aviso-navegador"><strong>Usa Chrome o Edge en una computadora.</strong> No funciona desde el celular, Safari ni Firefox.</p>
+    <p class="aviso"><strong>Usa un cable USB de datos.</strong> Muchos cables solo cargan: la pantalla prende, pero la computadora no ve la placa.</p>
+
+    <ol class="pasos">
+      <li><h3>Conecta la placa</h3><p>Con el cable USB‑C, directo a la computadora.</p></li>
+      <li><h3>Presiona Instalar y elige el puerto</h3>
+        <p>Suele llamarse <q>USB JTAG/serial debug unit</q>. Después elige <b lang="en">Install Monito</b>. Si es la primera vez, marca <b lang="en">Erase device</b>. Tarda uno o dos minutos.</p>
+        <esp-web-install-button manifest="manifest.json">
+          <button slot="activate" class="boton grande" type="button">Instalar</button>
+          <p slot="unsupported" class="aviso error">Este navegador no puede instalar. Abre esta página en Chrome o Edge, en una computadora.</p>
+          <p slot="not-allowed" class="aviso error">La instalación solo funciona en la dirección segura (https) de esta página.</p>
+        </esp-web-install-button>
+        <p class="nota" id="version"></p>
+      </li>
+      <li><h3>Dale tu WiFi</h3><p>Al terminar aparece <b lang="en">Connect to Wi‑Fi</b>. Elige tu red, escribe la clave y presiona <b lang="en">Connect</b>. Tiene que ser una red de 2.4 GHz.</p></li>
+    </ol>
+    <p>La clave va por el cable directo a la placa y se guarda ahí. No pasa por internet ni queda en esta página. Sin WiFi el monito funciona igual; solo faltan la hora y el clima.</p>
+    <p>¿Cambiaste de red? Conecta la placa, presiona Instalar y elige <b lang="en">Change Wi‑Fi</b>. No hace falta reinstalar.</p>
+  </section>
+
+  <section id="ayuda" aria-labelledby="ayuda-titulo">
+    <h2 id="ayuda-titulo">Si algo no sale</h2>
+    <details open>
+      <summary>La placa no aparece en la lista</summary>
+      <ol>
+        <li>Desconecta el cable.</li>
+        <li>Mantén presionado el botón <b>BOOT</b> de la placa.</li>
+        <li>Sin soltarlo, conecta el cable. Espera dos segundos y suelta.</li>
+        <li>Presiona Instalar otra vez.</li>
+      </ol>
+      <p>Si sigue sin aparecer, prueba otro cable y otro puerto USB. Cierra también cualquier programa que use la placa, como Arduino IDE.</p>
+    </details>
+    <details>
+      <summary>Se instaló, pero la pantalla quedó negra</summary>
+      <p>Si entraste con BOOT, la placa se queda esperando. Desconéctala y conéctala otra vez sin tocar ningún botón.</p>
+    </details>
+    <details>
+      <summary>No se conecta al WiFi</summary>
+      <p>Revisa la clave y que la red sea de 2.4 GHz; la placa no ve redes de 5 GHz. Tampoco sirven las redes que piden iniciar sesión en una página, como las de hoteles.</p>
+    </details>
+    <details>
+      <summary>No sale la hora o el clima</summary>
+      <p>La hora llega unos segundos después de conectarse. El clima se actualiza cada 15 minutos. Un punto rojo en la esquina del tablero significa que no hay WiFi.</p>
+    </details>
+  </section>
+</main>
+
+<footer>
+  <p>Clima: <a href="https://open-meteo.com/">Open‑Meteo</a> (CC BY 4.0). Instalador: <a href="https://esphome.github.io/esp-web-tools/">ESP Web Tools</a>. Letra: Fredoka (OFL).</p>
+  <p><a href="https://github.com/ingenieromucino/ojos-planos-esp32">Código del proyecto</a></p>
+</footer>
+</body>
 </html>

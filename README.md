@@ -1,1 +1,46 @@
-# ojos-planos-esp32
+# Monito de escritorio
+
+Un monito con ojos animados, hora, fecha y clima para la placa **Waveshare ESP32-S3-LCD-2**.
+Se prueba y se instala desde el navegador: **https://ingenieromucino.github.io/ojos-planos-esp32/**
+
+## Uso
+
+| Botón BOOT | Qué hace |
+|---|---|
+| Toque corto | Cambia entre monito y tablero |
+| 1 segundo | Siguiente emoción: normal, feliz, sorprendido, enojado, sueño |
+
+De 11 pm a 7 am baja el brillo y le da sueño. Si eliges otra emoción a esas horas, dura 30 segundos.
+Sin WiFi el monito funciona; faltan la hora y el clima.
+
+## WiFi y privacidad
+
+No hay redes ni contraseñas en este repositorio. La clave se manda por USB (Improv Serial) y se guarda
+en la memoria de la placa solo si logró conectar. Esa memoria no está cifrada: antes de regalar la
+placa, reinstala marcando *Erase device*. Actualizar sin marcarlo conserva el WiFi.
+
+## Pines
+
+Confirmados con el [demo oficial](https://files.waveshare.com/wiki/ESP32-S3-LCD-2/ESP32-S3-LCD-2-Demo.zip) de Waveshare:
+SCLK 39, MOSI 38, CS 45, DC 42, luz 1, BOOT 0, CS de la microSD 41. La pantalla no tiene pin de reset propio en el demo (-1).
+
+## Cómo está hecho
+
+- `lib/monito/`: dibujo, animación, botón y modo noche, en C++ sin dependencias.
+- `src/`: lo propio de la placa (pantalla, WiFi, Improv, hora, clima).
+- `simulador/` y `web/`: la página. El simulador es `lib/monito` compilado a WebAssembly.
+- `pruebas/`: pruebas sin placa.
+- `.github/workflows/publicar.yml`: compila y prueba cada cambio; `main` se publica en Pages.
+
+```bash
+pip install platformio==6.2.0
+FW_VERSION=dev pio run        # compila el firmware
+scripts/build_wasm.sh         # compila el simulador (necesita clang y lld)
+scripts/pruebas.sh            # pruebas
+scripts/build_site.sh         # arma la página en _site/
+```
+
+## Créditos
+
+Clima: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Letra: Fredoka (SIL OFL 1.1).
+Instalador: [ESP Web Tools](https://esphome.github.io/esp-web-tools/). Pantalla: [LovyanGFX](https://github.com/lovyan03/LovyanGFX).
