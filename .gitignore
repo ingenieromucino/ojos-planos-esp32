@@ -1,0 +1,5 @@
+.pio/
+_site/
+.cache/
+node_modules/
+__pycache__/

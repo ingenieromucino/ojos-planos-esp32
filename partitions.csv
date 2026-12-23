@@ -1,0 +1,6 @@
+# La NVS (donde vive el WiFi) va DESPUES de la app para que el .bin unido,
+# que se escribe desde 0x0, no la borre al actualizar.
+# Name,   Type, SubType, Offset,   Size
+otadata,  data, ota,     0xe000,   0x2000
+app0,     app,  ota_0,   0x10000,  0x300000
+nvs,      data, nvs,     0x310000, 0x6000
