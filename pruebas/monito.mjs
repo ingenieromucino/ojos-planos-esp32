@@ -19,7 +19,7 @@ assert.equal(e.pantalla(), 2);
 run(150, 1); run(100);
 assert.equal(e.pantalla(), 3);
 run(150, 1); run(100);
-for (const want of [4, 5, 6, 7]) { assert.equal(e.pantalla(), want); run(150, 1); run(100); }
+for (const want of [4, 5, 6, 7, 8]) { assert.equal(e.pantalla(), want); run(150, 1); run(100); }
 assert.equal(e.pantalla(), 0);
 run(16, 1); run(200);
 assert.equal(e.pantalla(), 0);
@@ -186,6 +186,8 @@ console.log("ok   de noche la emocion elegida dura 30 s y vuelve el sueño");
   m.pilaSigue(3640); assert.equal(m.pilaBaja(), 1);  // un brinco no quita el aviso
   for (let i = 0; i < 60; i++) m.pilaSigue(4000);    // al cargar si
   assert.equal(m.pilaBaja(), 0); assert.equal(m.brillo(), 255);
+  m.ponerPantalla(8); for (let t = 1000; t < 32000; t += 16) m.cuadro(t);
+  assert.equal(m.pantalla(), 0);  // regresa sola
   m.pila(3560); m.reloj(1, 23, 30, 4, 5, 5); assert.equal(m.brillo(), 20);
   console.log("ok   pila: porcentaje, aviso de pila baja y sin pila");
 }

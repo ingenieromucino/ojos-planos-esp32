@@ -7,7 +7,7 @@ namespace monito {
 
 enum Emotion : uint8_t { NORMAL, FELIZ, SORPRENDIDO, ENOJADO, SUENO, EMOTION_COUNT,
                          MAREADO = EMOTION_COUNT };  // MAREADO solo sale al sacudirlo, no con el boton
-enum Screen : uint8_t { CARA, TABLERO, POMODORO, RECORDATORIOS, OJOS, DISFRAZ, CUMPLE, CUENTA, SCREEN_COUNT };
+enum Screen : uint8_t { CARA, TABLERO, POMODORO, RECORDATORIOS, OJOS, DISFRAZ, CUMPLE, CUENTA, PILA, SCREEN_COUNT };
 enum class Costume : uint8_t { NINGUNO, NAVIDAD, ANO_NUEVO, AMOR, PATRIAS, MUERTOS, CUMPLE, COUNT };
 constexpr int EYE_COLORS = 7;
 enum class Phase : uint8_t { LISTO, TRABAJO, DESCANSO };
@@ -111,7 +111,7 @@ class App {
   void longPress();
   Date& slot() { return screen_ == CUMPLE ? set_.birthday : set_.event; }
   Rect drawDate();
-  void drawBattery(int x, int y, Color ink);
+  Rect drawBattery();
   void drawCostumeBack();
   void drawCake();
   void heart(float cx, float cy, float r, Color c, float alpha = 1);
@@ -165,7 +165,7 @@ class App {
   uint32_t remindAt_ = 0;
 
   float millivolts_ = 0;
-  int percent_ = -1;
+  int percent_ = -1, batteryKey_ = -1;
   bool low_ = false;
 
   char boardKey_[96] = {};

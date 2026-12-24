@@ -7,7 +7,7 @@ Se prueba y se instala desde el navegador: **https://ingenieromucino.github.io/o
 
 | Botón BOOT | Qué hace |
 |---|---|
-| Toque corto | Siguiente pantalla: monito, tablero, pomodoro, recordatorios, ojos, disfraz, cumpleaños, cuenta regresiva |
+| Toque corto | Siguiente pantalla: monito, tablero, pomodoro, recordatorios, ojos, disfraz, cumpleaños, cuenta regresiva, pila |
 | 1 segundo | Siguiente emoción: normal, feliz, sorprendido, enojado, sueño. En pomodoro, empieza o detiene; en recordatorios, elige cada cuánto; en ojos y disfraz, cambia; en cumpleaños y cuenta regresiva, elige la fecha |
 
 | Movimiento | Qué hace |
@@ -28,7 +28,7 @@ Para elegir una fecha: mantén BOOT, cambia el mes con toques cortos, mantén pa
 Después de diciembre está la opción de quitarla. Las fechas se guardan solo en la placa. Las pantallas de ajustes
 regresan solas al monito a los 30 segundos.
 
-Con una pila LiPo de 3.7 V conectada, el tablero muestra cuánta queda (aproximado). Con 15% o menos el monito se ve
+Con una pila LiPo de 3.7 V conectada, la pantalla de pila muestra cuánta queda (aproximado). Con 15% o menos el monito se ve
 cansado, enseña el porcentaje y baja la luz. La placa no le avisa al programa si está cargando.
 
 Se disfraza solo según la fecha: Navidad (1 de diciembre al 6 de enero), Año Nuevo (31 de diciembre y 1 de enero),

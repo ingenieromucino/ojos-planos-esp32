@@ -36,7 +36,7 @@ async function iniciar() {
 
   $("#disfraz").addEventListener("change", (e) => { m.disfraz(+e.target.value); m.ponerPantalla(0); });
 
-  $("#pila").addEventListener("change", (e) => { m.pila(+e.target.value); m.ponerPantalla(+e.target.value > 3600 ? 1 : 0); });
+  $("#pila").addEventListener("change", (e) => { m.pila(+e.target.value); m.ponerPantalla(e.target.value === "3560" ? 0 : 8); });
 
   const soltar = () => { abajo = false; };
   boot.addEventListener("pointerdown", (e) => { boot.setPointerCapture(e.pointerId); abajo = true; });

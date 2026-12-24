@@ -219,10 +219,10 @@ Rect App::frame(uint32_t ms) {
     if (reaction_ == MAREADO) react(ENOJADO, 3000);  // se le pasa el mareo y reclama
   }
   stepFace(dt);
-  // Las pantallas de ajustes regresan solas al monito
+  // Las pantallas de ajustes y la de pila regresan solas al monito
   if (now_ - touchedAt_ > 30000 && !pressed_ && !alerting_) {
     if (edit_) edit_ = 0, redraw_ = true;
-    if (screen_ >= RECORDATORIOS && screen_ <= CUMPLE) setScreen(CARA);
+    if ((screen_ >= RECORDATORIOS && screen_ <= CUMPLE) || screen_ == PILA) setScreen(CARA);
   }
   stepPomodoro();
   stepReminders();
@@ -233,7 +233,8 @@ Rect App::frame(uint32_t ms) {
   shown_ = show;
   return show == CARA || show == OJOS || show == DISFRAZ ? drawFace() : show == TABLERO ? drawBoard()
          : show == POMODORO ? drawPomodoro()
-         : show == RECORDATORIOS ? drawReminders() : drawDate();
+         : show == RECORDATORIOS ? drawReminders()
+         : show == PILA ? drawBattery() : drawDate();
 }
 
 // ---------- animacion ----------
@@ -259,17 +260,6 @@ void App::setBattery(int millivolts) {
   const float change = p - percent_;
   if (first || change > 1.5f || change < -1.5f) percent_ = int(p + 0.5f);  // que el numero no baile
   low_ = percent_ <= (low_ ? 22 : 15);
-}
-
-void App::drawBattery(int x, int y, Color ink) {
-  const Color level = low_ ? hex(0xEC5B4B) : hex(0x3FAF6C);
-  canvas.roundRect(x, y, 26, 13, 4, ink);
-  canvas.roundRect(x + 26, y + 4, 3, 5, 1, ink);
-  canvas.roundRect(x + 2, y + 2, 22, 9, 2, ink.r + ink.g + ink.b > 380 ? INK : CREAM);
-  canvas.roundRect(x + 3, y + 3, maxv(percent_ * 0.2f, 2.0f), 7, 1, level);
-  Text t;
-  t.add(percent_).add("%");
-  canvas.text(kFontChica, x + 34, y + 12, t.s, ink);
 }
 
 void App::stepFace(float dt) {
@@ -607,7 +597,13 @@ Rect App::drawFace() {
 
   if (low_ && screen_ != OJOS && screen_ != DISFRAZ) {
     canvas.roundRect(6, 6, 82, 23, 11, INK);
-    drawBattery(14, 11, CREAM);
+    canvas.roundRect(14, 11, 26, 13, 4, CREAM);
+    canvas.roundRect(40, 15, 3, 5, 1, CREAM);
+    canvas.roundRect(16, 13, 22, 9, 2, INK);
+    canvas.roundRect(17, 14, maxv(percent_ * 0.2f, 2.0f), 7, 1, hex(0xEC5B4B));
+    Text t;
+    t.add(percent_).add("%");
+    canvas.text(kFontChica, 48, 23, t.s, CREAM);
   }
 
   const Rect drawn = canvas.touched;
@@ -685,7 +681,7 @@ Rect App::drawBoard() {
   if (weather_.valid) card_ = cards[now_ / 6000 % count];
   key.add(" ").add(int(card_));
   const bool party = clock_.valid && set_.birthday.month && daysTo(set_.birthday) == 0 && now_ / 5000 % 2;
-  key.add(party ? "F" : "").add(" ").add(percent_).add(low_ ? "B" : "");
+  key.add(party ? "F" : "");
   bool same = !redraw_;
   for (int i = 0; i <= key.n; i++) {
     if (boardKey_[i] != key.s[i]) same = false;
@@ -772,7 +768,6 @@ Rect App::drawBoard() {
     canvas.text(kFontTexto, 30, 189, title, CREAM);
     canvas.text(kFontChica, 30, 214, hint, CREAM, 0.85f);
   }
-  if (percent_ >= 0) drawBattery(10, 7, ink);
   // Punto rojo: el WiFi se cayo (hora y clima pueden estar viejos)
   if (wifi_ != Wifi::CONECTADO) canvas.ellipse(306, 14, 5, 5, hex(0xEC5B4B));
   return canvas.touched;
@@ -1018,6 +1013,40 @@ Rect App::drawDate() {
     center(kFontTexto, 160, 182, line.s, CREAM);
   }
   center(kFontChica, 160, 226, d.month ? "Mantén BOOT para cambiarla" : "Mantén BOOT para elegirla", CREAM, 0.7f);
+  return canvas.touched;
+}
+
+// ---------- pila ----------
+Rect App::drawBattery() {
+  const int volts = int(millivolts_ / 10 + 0.5f);  // centesimas
+  const int key = (percent_ + 1) * 2000 + volts * 2 + low_;
+  if (!redraw_ && key == batteryKey_) return Rect();
+  batteryKey_ = key;
+  redraw_ = false;
+
+  canvas.touched = Rect();
+  canvas.fill({0, 0, W, H}, low_ ? hex(0x8E2F3C) : hex(0x246B4A));
+  auto center = [&](const Font& f, int y, const char* t, float alpha = 1) {
+    canvas.text(f, (W - Lienzo::textWidth(f, t)) / 2, y, t, CREAM, alpha);
+  };
+  center(kFontTexto, 36, "Pila");
+  canvas.roundRect(76, 56, 160, 84, 18, CREAM);
+  canvas.roundRect(240, 82, 10, 32, 4, CREAM);
+  canvas.roundRect(83, 63, 146, 70, 12, low_ ? hex(0x5E1C28) : hex(0x17462F));
+  if (percent_ < 0) {
+    center(kFontTexto, 176, "Sin pila");
+    center(kFontChica, 204, "Funciona conectado por USB", 0.85f);
+    return canvas.touched;
+  }
+  canvas.roundRect(89, 69, maxv(percent_ * 1.34f, 8.0f), 58, 8,
+                   low_ ? hex(0xEC5B4B) : percent_ < 50 ? hex(0xE39A1F) : hex(0x3FAF6C));
+  Text n, detail;
+  n.add(percent_);
+  const int nw = Lienzo::textWidth(kFontTemp, n.s) + 3 + Lienzo::textWidth(kFontTexto, "%");
+  canvas.text(kFontTexto, canvas.text(kFontTemp, 156 - nw / 2, 115, n.s, CREAM) + 3, 115, "%", CREAM);
+  center(kFontTexto, 176, low_ ? "Conéctame para cargar" : percent_ < 50 ? "Todavía aguanta" : "Va muy bien");
+  detail.add(volts / 100).add(".").add(volts % 100, 2).add(" volts · aproximado");
+  center(kFontChica, 204, detail.s, 0.85f);
   return canvas.touched;
 }
 
