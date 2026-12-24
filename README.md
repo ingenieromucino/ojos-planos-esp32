@@ -13,6 +13,7 @@ Se prueba y se instala desde el navegador: **https://ingenieromucino.github.io/o
 | Movimiento | Qué hace |
 |---|---|
 | Sacudirlo | Se marea y luego se enoja |
+| Ponerlo de cabeza | La imagen se endereza |
 | Inclinarlo | Mira hacia ese lado; si lo dejas así, se acostumbra en unos segundos |
 | Pantalla hacia la mesa | Se duerme y baja el brillo; al levantarlo despierta sorprendido |
 

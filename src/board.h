@@ -29,4 +29,19 @@ class Display {
     for (int y = y0; y < y1; y++) tft.writePixels(const_cast<uint16_t*>(image) + y * stride + x0, x1 - x0);
     tft.endWrite();
   }
+
+  // Lo mismo, con la imagen girada 180 grados. Se gira aqui y no en la pantalla para no
+  // tocar los ajustes que ya se probaron en la placa.
+  void pushFlipped(const uint16_t* image, int stride, int height, int x0, int y0, int x1, int y1) {
+    static uint16_t line[320];
+    const int w = x1 - x0;
+    tft.startWrite();
+    tft.writeAddrWindow(stride - x1, height - y1, w, y1 - y0);
+    for (int y = y1 - 1; y >= y0; y--) {
+      const uint16_t* p = image + y * stride + x1;
+      for (int i = 0; i < w; i++) line[i] = *--p;
+      tft.writePixels(line, w);
+    }
+    tft.endWrite();
+  }
 };

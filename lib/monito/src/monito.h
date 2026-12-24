@@ -76,6 +76,8 @@ class App {
   // Avanza la animacion, dibuja y devuelve la zona de pantalla que cambio.
   Rect frame(uint32_t ms);
 
+  // La placa esta de cabeza: quien muestre la imagen debe girarla 180 grados
+  bool flipped() const { return flipped_; }
   bool night() const { return clock_.valid && (clock_.hour >= 23 || clock_.hour < 7); }
   uint8_t brightness() const {
     if (!alerting_ && (night() || faceDown_)) return 20;
@@ -148,6 +150,8 @@ class App {
   struct Vec { float x, y, z; };
   Vec gravity_{}, resting_{};
   bool moved_ = false, leaning_ = false, faceDown_ = false;
+  bool flipped_ = false;
+  float upside_ = 0;
   float shake_ = 0, still_ = 0, turned_ = 0, leanX_ = 0, leanY_ = 0;
   uint32_t motionAt_ = 0;
   bool reacting_ = false;

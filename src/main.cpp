@@ -140,7 +140,8 @@ void loop() {
   // Se dibuja en memoria y se manda solo la zona que cambio: asi no parpadea
   const monito::Rect r = app.frame(start);
   if (!r.empty()) {
-    lcd.push(framebuffer, monito::W, r.x0, r.y0, r.x1, r.y1);
+    if (app.flipped()) lcd.pushFlipped(framebuffer, monito::W, monito::H, r.x0, r.y0, r.x1, r.y1);
+    else lcd.push(framebuffer, monito::W, r.x0, r.y0, r.x1, r.y1);
   }
 
   const int goal = app.brightness();

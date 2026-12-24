@@ -214,6 +214,25 @@ console.log("ok   de noche la emocion elegida dura 30 s y vuelve el sueño");
   console.log("ok   nombre: nace, saluda y no acepta datos dañados");
 }
 
+// De cabeza: la imagen se endereza y todo lo demas sigue igual
+{
+  const make2 = async (y) => { const m = await make(); m.iniciar(3), m.reloj(1, 12, 0, 4, 5, 5); let t = 1000;
+    return [m, (ms, f) => { for (const end = t + ms, from = t; t < end; t += 16) { m.mover(...f((t - from) / 1000), t); m.cuadro(t); } }, y]; };
+  const up = () => [0, 1, 0], down = () => [0, -1, 0], flat = () => [0, 0, -1];
+  const turn = (a, b) => (s) => { const k = a + (b - a) * Math.min(1, s / 0.6); return [Math.sin(k), Math.cos(k), 0]; };
+  const [m, go] = await make2();
+  go(2000, up); assert.equal(m.volteado(), 0);
+  go(600, turn(0, Math.PI)); go(1500, down); assert.equal(m.volteado(), 1);
+  go(3000, down); assert.equal(m.volteado(), 1); assert.equal(m.emocion(), 0);
+  go(3000, flat); assert.equal(m.volteado(), 1);  // acostada conserva
+  go(3000, down); go(1800, () => [-0.56, -0.83, 0]); assert.ok(m.miradaX() > 0.4);  // la mirada tambien se voltea
+  go(4000, down); go(600, turn(Math.PI, 0)); go(1500, up); assert.equal(m.volteado(), 0);
+  go(3000, up); go(1500, () => [1, 0, 0]); assert.equal(m.volteado(), 0);  // de lado no
+  const [n, go2] = await make2(); go2(100, down); assert.equal(n.volteado(), 1); assert.equal(n.emocion(), 0);  // encendida asi
+  go2(3000, down); go2(1500, () => [0, 0, 1]); assert.equal(n.emocion(), 4);  // boca abajo sigue funcionando
+  console.log("ok   de cabeza se endereza; acostada o de lado no cambia");
+}
+
 // Dibujar solo lo que cambia debe dar lo mismo que redibujar todo (sin rastros)
 const a = await make(), b = await make();
 for (const x of [a, b]) x.iniciar(99), x.wifi(2), x.reloj(1, 12, 0, 3, 23, 12);

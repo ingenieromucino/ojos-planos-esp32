@@ -41,6 +41,7 @@ API void pila(int mv) { app.setBattery(0), app.setBattery(mv); }
 API void pilaSigue(int mv) { app.setBattery(mv); }
 API int porcentaje() { return app.battery(); }
 API int pilaBaja() { return app.batteryLow(); }
+API int volteado() { return app.flipped(); }
 API int pantalla() { return app.screen(); }
 API int emocion() { return app.emotion(); }
 API float miradaX() { return app.lookX(); }

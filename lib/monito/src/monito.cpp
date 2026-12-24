@@ -174,10 +174,13 @@ void App::motion(float x, float y, float z, uint32_t ms) {
   now_ = ms;
   if (!moved_) {
     moved_ = true;
+    flipped_ = y < -0.6f;  // la encendieron de cabeza
+    if (flipped_) x = -x, y = -y;
     gravity_ = resting_ = {x, y, z};
     motionAt_ = ms;
     return;
   }
+  if (flipped_) x = -x, y = -y;  // lo demas se mide respecto a la cara, no a la placa
   const float dt = clampv(float(ms - motionAt_) / 1000.0f, 0.0f, 0.1f);
   motionAt_ = ms;
   auto follow = [](Vec& v, float vx, float vy, float vz, float k) {
@@ -186,6 +189,18 @@ void App::motion(float x, float y, float z, uint32_t ms) {
   follow(gravity_, x, y, z, minv(dt / 0.12f, 1.0f));
   const float jx = x - gravity_.x, jy = y - gravity_.y, jz = z - gravity_.z;
   shake_ += (root(jx * jx + jy * jy + jz * jz) - shake_) * minv(dt / 0.35f, 1.0f);
+
+  // De cabeza por mas de medio segundo: la imagen se endereza. Acostada no cambia.
+  upside_ = gravity_.y < -0.6f && shake_ < 0.3f ? upside_ + dt : 0;
+  if (upside_ > 0.5f) {
+    upside_ = 0;
+    flipped_ = !flipped_;
+    gravity_.x = -gravity_.x, gravity_.y = -gravity_.y;
+    resting_ = gravity_;
+    redraw_ = true;
+    if (!alerting_ && !born_ && !night()) react(SORPRENDIDO, 1200);
+    return;
+  }
 
   // Sacudida sostenida: un golpe en la mesa no alcanza
   if (shake_ > 0.45f) react(MAREADO, 2500);
