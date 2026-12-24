@@ -10,6 +10,8 @@ BUILD=.pio/build/monito
 CORE="${PLATFORMIO_CORE_DIR:-$HOME/.platformio}"
 PY="${PIO_PYTHON:-python3}"
 
+python3 scripts/check_iram.py "$BUILD/firmware.elf" "$CORE/packages/toolchain-xtensa-esp32s3/bin/xtensa-esp32s3-elf-objdump"
+
 rm -rf _site && mkdir -p _site/firmware .cache
 [ -f web/monito.wasm ] || scripts/build_wasm.sh
 cp -r web/. _site/
@@ -26,6 +28,8 @@ tar xzf "$TGZ" -C _site/esp-web-tools --strip-components=1 package/LICENSE
   0x0 "$BUILD/bootloader.bin" 0x8000 "$BUILD/partitions.bin" \
   0xe000 "$CORE/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin" \
   0x10000 "$BUILD/firmware.bin"
+
+md5sum _site/firmware/monito.bin | cut -d' ' -f1 > _site/firmware/monito.md5
 
 VERSION="$VERSION" python3 - <<'P'
 import json, os

@@ -1,0 +1,5 @@
+{
+  "name": "monito",
+  "version": "1.0.0",
+  "build": { "flags": ["-O2", "-fno-math-errno"] }
+}
