@@ -2,8 +2,8 @@
 const $ = (s) => document.querySelector(s);
 const PIEL = ["#35B5A4", "#FFC043", "#A993EC", "#EC5B4B", "#3A4A82", "#9CC56B"];
 const URL_CLIMA = "https://api.open-meteo.com/v1/forecast?latitude=20.7236&longitude=-103.3848" +
-  "&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
-  "&timezone=America%2FMexico_City&forecast_days=1";
+  "&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code" +
+  "&timezone=America%2FMexico_City&forecast_days=2";
 const DIAS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const formato = new Intl.DateTimeFormat("en-US", { timeZone: "America/Mexico_City", hourCycle: "h23",
   hour: "numeric", minute: "numeric", weekday: "short", day: "numeric", month: "numeric" });
@@ -17,6 +17,7 @@ async function iniciar() {
   m.iniciar(crypto.getRandomValues(new Uint32Array(1))[0]);
   m.wifi(2);
   m.clima(1, 24, 28, 12, 10, 2, 1);
+  m.clima2(26, 11, 40, 3);
   let notaClima = "Clima de ejemplo.";
 
   let forzarNoche = null, abajo = false, antes = "";
@@ -85,6 +86,8 @@ async function iniciar() {
     const d = await r.json(), c = d.current, h = d.daily;
     m.clima(1, Math.round(c.temperature_2m), Math.round(h.temperature_2m_max[0]), Math.round(h.temperature_2m_min[0]),
       h.precipitation_probability_max[0] ?? 0, c.weather_code, c.is_day);
+    m.clima2(Math.round(h.temperature_2m_max[1]), Math.round(h.temperature_2m_min[1]),
+      h.precipitation_probability_max[1] ?? 0, h.weather_code[1]);
     notaClima = "Clima real de Open‑Meteo.";
   } catch {
     notaClima = "El clima es de ejemplo: Open‑Meteo no respondió.";

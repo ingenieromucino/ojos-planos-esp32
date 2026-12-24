@@ -40,7 +40,7 @@ assert.equal(c.state, 4);
 assert.equal(readFileSync(nvs + "/pass", "utf8"), "secreta123");
 console.log("ok   clave correcta: conecta y guarda");
 await wait(900);
-assert.match(proc.log, /CLIMA 18 25 8 12 2 1/);
+assert.match(proc.log, /CLIMA 18 25 8 12 2 1 MANANA 1 23 9 65 61/);
 console.log("ok   lee el clima de Open-Meteo");
 proc.kill();
 

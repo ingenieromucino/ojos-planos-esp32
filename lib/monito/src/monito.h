@@ -7,7 +7,8 @@ namespace monito {
 
 enum Emotion : uint8_t { NORMAL, FELIZ, SORPRENDIDO, ENOJADO, SUENO, EMOTION_COUNT,
                          MAREADO = EMOTION_COUNT };  // MAREADO solo sale al sacudirlo, no con el boton
-enum Screen : uint8_t { CARA, TABLERO };
+enum Screen : uint8_t { CARA, TABLERO, POMODORO, SCREEN_COUNT };
+enum class Phase : uint8_t { LISTO, TRABAJO, DESCANSO };
 enum class Wifi : uint8_t { SIN_CONFIGURAR, CONECTANDO, CONECTADO, SIN_SENAL };
 
 struct Clock {
@@ -18,6 +19,8 @@ struct Weather {
   bool valid = false;
   int temp = 0, max = 0, min = 0, rain = 0, code = 0;  // code: codigo WMO
   bool day = true;
+  bool hasTomorrow = false;
+  int tomorrowMax = 0, tomorrowMin = 0, tomorrowRain = 0, tomorrowCode = 0;
 };
 
 // Todo lo que define una expresion. Los valores viajan con resortes entre emociones.
@@ -50,11 +53,12 @@ class App {
   Rect frame(uint32_t ms);
 
   bool night() const { return clock_.valid && (clock_.hour >= 23 || clock_.hour < 7); }
-  uint8_t brightness() const { return night() || faceDown_ ? 20 : 255; }
+  uint8_t brightness() const { return !alerting_ && (night() || faceDown_) ? 20 : 255; }
   Screen screen() const { return screen_; }
   Emotion emotion() const { return reacting_ ? reaction_ : sleeping_ || faceDown_ ? SUENO : emotion_; }
   void setScreen(Screen s) { screen_ = s; redraw_ = true; }
   void setEmotion(Emotion e);
+  Phase phase() const { return phase_; }
   float lookX() const { return lookX_; }
   void rest() { awake_ = false; }  // termina los 30 s despierto de noche
 
@@ -64,8 +68,15 @@ class App {
   void stepFace(float dt);
   Rect drawFace();
   void drawEye(int side, float cx, float cy);
+  void drawHat();
   Rect drawBoard();
-  void drawWeatherIcon(int cx, int cy, Color paper);
+  void drawWeatherIcon(int cx, int cy, Color paper, int code, bool day);
+  void startPhase(Phase p, uint32_t minutes);
+  void stepPomodoro();
+  Rect drawPomodoro();
+  bool christmas() const {
+    return clock_.valid && (clock_.month == 12 || (clock_.month == 1 && clock_.day <= 6));
+  }
 
   Clock clock_;
   Weather weather_;
@@ -94,10 +105,18 @@ class App {
   bool moved_ = false, leaning_ = false, faceDown_ = false;
   float shake_ = 0, still_ = 0, turned_ = 0, leanX_ = 0, leanY_ = 0;
   uint32_t motionAt_ = 0;
-  bool reacting_ = false, faceShown_ = true;
+  bool reacting_ = false;
   Emotion reaction_ = NORMAL;
   uint32_t reactUntil_ = 0;
   float spin_ = 0;
+
+  // Pomodoro: 25 min de trabajo y 5 de descanso; cada cuarto descanso es de 15
+  Phase phase_ = Phase::LISTO;
+  uint32_t phaseEnd_ = 0, phaseLength_ = 1, alertUntil_ = 0;
+  int done_ = 0;
+  bool alerting_ = false;
+  Screen shown_ = CARA;
+  int pomodoroKey_ = -1;
 
   char boardKey_[96] = {};
 };

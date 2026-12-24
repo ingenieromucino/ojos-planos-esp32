@@ -5,6 +5,7 @@ using namespace monito;
 static uint16_t fb[W * H];
 static uint32_t rgba[W * H];
 static App app;
+static Weather last;
 #define API extern "C" __attribute__((visibility("default")))
 
 API void iniciar(uint32_t seed) { app.begin(fb, seed); }
@@ -16,7 +17,12 @@ API void reloj(int valid, int h, int m, int wd, int d, int mo) {
 API void clima(int valid, int t, int hi, int lo, int rain, int code, int day) {
   Weather w;
   w.valid = valid, w.temp = t, w.max = hi, w.min = lo, w.rain = rain, w.code = code, w.day = day;
-  app.setWeather(w);
+  app.setWeather(last = w);
+}
+API void clima2(int hi, int lo, int rain, int code) {  // manana; llamar despues de clima()
+  last.hasTomorrow = true;
+  last.tomorrowMax = hi, last.tomorrowMin = lo, last.tomorrowRain = rain, last.tomorrowCode = code;
+  app.setWeather(last);
 }
 API void wifi(int s) { app.setWifi(Wifi(s)); }
 API void boton(int down, uint32_t ms) { app.button(down, ms); }
@@ -24,6 +30,7 @@ API void mover(float x, float y, float z, uint32_t ms) { app.motion(x, y, z, ms)
 API int pantalla() { return app.screen(); }
 API int emocion() { return app.emotion(); }
 API float miradaX() { return app.lookX(); }
+API int fase() { return int(app.phase()); }
 API int brillo() { return app.brightness(); }
 API void ponerEmocion(int e) { app.setEmotion(Emotion(e)); }
 API void dormir() { app.rest(); }

@@ -9,7 +9,8 @@ int main() {
     const monito::Weather w = red::weather();
     if (w.valid && !shown) {
       shown = true;
-      fprintf(stderr, "CLIMA %d %d %d %d %d %d\n", w.temp, w.max, w.min, w.rain, w.code, w.day);
+      fprintf(stderr, "CLIMA %d %d %d %d %d %d MANANA %d %d %d %d %d\n", w.temp, w.max, w.min, w.rain, w.code, w.day,
+              w.hasTomorrow, w.tomorrowMax, w.tomorrowMin, w.tomorrowRain, w.tomorrowCode);
     }
   }
 }

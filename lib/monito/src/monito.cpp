@@ -86,12 +86,22 @@ void App::button(bool down, uint32_t ms) {
     pressedAt_ = rawSince_;
   } else if (!raw_ && pressed_) {
     pressed_ = false;
-    if (!longDone_) setScreen(screen_ == CARA ? TABLERO : CARA);
+    if (!longDone_) {
+      if (alerting_) alerting_ = false;  // el primer toque solo calla el aviso
+      else setScreen(Screen((screen_ + 1) % SCREEN_COUNT));
+    }
   }
   if (pressed_ && !longDone_ && ms - pressedAt_ >= 1000) {
     longDone_ = true;
-    setEmotion(Emotion((emotion() + 1) % EMOTION_COUNT));
-    if (screen_ != CARA) setScreen(CARA);  // para que se vea el cambio
+    if (alerting_) {
+      alerting_ = false;
+    } else if (screen_ == POMODORO) {
+      if (phase_ == Phase::LISTO) startPhase(Phase::TRABAJO, 25);
+      else phase_ = Phase::LISTO;
+    } else {
+      setEmotion(Emotion((emotion() + 1) % EMOTION_COUNT));
+      if (screen_ != CARA) setScreen(CARA);  // para que se vea el cambio
+    }
   }
 }
 
@@ -147,11 +157,13 @@ Rect App::frame(uint32_t ms) {
     if (reaction_ == MAREADO) react(ENOJADO, 3000);  // se le pasa el mareo y reclama
   }
   stepFace(dt);
-  // Si reacciona estando en el tablero, se asoma la cara y luego regresa el tablero
-  const bool face = screen_ == CARA || reacting_;
-  if (face != faceShown_) redraw_ = true;
-  faceShown_ = face;
-  return face ? drawFace() : drawBoard();
+  stepPomodoro();
+  // Un aviso del pomodoro sale en cualquier pantalla. Si reacciona a un movimiento, se
+  // asoma la cara y luego regresa lo que estaba.
+  const Screen show = alerting_ ? POMODORO : reacting_ ? CARA : screen_;
+  if (show != shown_) redraw_ = true;
+  shown_ = show;
+  return show == CARA ? drawFace() : show == TABLERO ? drawBoard() : drawPomodoro();
 }
 
 // ---------- animacion ----------
@@ -178,6 +190,8 @@ void App::stepFace(float dt) {
       goalX_ = random(-0.4f, 0.4f), goalY_ = random(0.3f, 0.7f), lookWait_ = random(2.5f, 5);
     } else if (e == ENOJADO) {
       goalX_ = random(-0.45f, 0.45f), goalY_ = random(0, 0.3f), lookWait_ = random(1.2f, 3);
+    } else if (phase_ == Phase::TRABAJO) {  // concentrado: casi siempre viendo hacia abajo
+      goalX_ = random(-0.35f, 0.35f), goalY_ = random(0.35f, 0.75f), lookWait_ = random(1.5f, 4);
     } else if (random(0, 1) < 0.35f) {
       goalX_ = goalY_ = 0, lookWait_ = random(1, 2.6f);
     } else {
@@ -274,6 +288,19 @@ void App::drawEye(int side, float cx, float cy) {
   }
 }
 
+// Gorro navideno: del 1 de diciembre al 6 de enero
+void App::drawHat() {
+  const Color red = hex(0xC8283C), fur = hex(0xFFFDF8);
+  const float swing = sine(breath_) * 3 - lookX_ * 5;
+  canvas.columns(0, 46, red, 1, [&](float x) {  // punta que cuelga a la izquierda
+    const float u = x / 46;
+    return Span{0, 58 * (1 - u * u) + 12 + swing * (1 - u)};
+  });
+  canvas.fill({0, 0, W, 9}, red);
+  for (int i = 0; i < 15; i++) canvas.ellipse(34 + i * 21, 10 + (i & 1) * 2, 14, 9, fur);
+  canvas.ellipse(15, 70 + swing, 13, 13, fur);
+}
+
 Rect App::drawFace() {
   const uint16_t skin = rgb565(skin_);
   const bool all = redraw_ || skin != drawnSkin_;
@@ -293,6 +320,7 @@ Rect App::drawFace() {
   const float hx = lookX_ * 7, hy = lookY_ * 4 + bob;  // la cabeza sigue un poco a los ojos
   const float eyeY = 112 + hy;
 
+  if (christmas()) drawHat();
   for (int side = -1; side <= 1; side += 2) {
     const float cx = 160 + side * 63 + hx;
     canvas.ellipse(160 + side * 116 + hx * 1.2f, 180 + hy, 19, 10.5f, mix(skin_, PINK, 0.75f), p.blush * 0.8f);
@@ -336,6 +364,12 @@ Rect App::drawFace() {
     }
   }
 
+  if (phase_ != Phase::LISTO) {  // avance del pomodoro
+    const float left = float(int32_t(phaseEnd_ - now_)) / phaseLength_;
+    canvas.roundRect(20, 231, 280, 5, 2.5f, line, 0.25f);
+    canvas.roundRect(20, 231, maxv(280 * clampv(1 - left, 0.0f, 1.0f), 5.0f), 5, 2.5f, line);
+  }
+
   const Rect drawn = canvas.touched;
   Rect dirty = cleaned;
   dirty.add(drawn);
@@ -344,12 +378,11 @@ Rect App::drawFace() {
 }
 
 // ---------- tablero ----------
-void App::drawWeatherIcon(int cx, int cy, Color paper) {
-  const int code = weather_.code;
+void App::drawWeatherIcon(int cx, int cy, Color paper, int code, bool day) {
   const Color sun = hex(0xFFC043), moon = hex(0xF6E7B0), cloud = hex(0xFFFFFF), drop = hex(0x8FD3FF);
   const bool clear = code <= 1, partly = code == 2 || code == 1;
   auto star = [&](float x, float y, float r) {
-    if (weather_.day) {
+    if (day) {
       canvas.ellipse(x, y, r, r, sun);
       for (int i = 0; i < 8; i++)
         canvas.ellipse(x + sine(i / 8.0f) * r * 1.5f, y + sine(i / 8.0f + 0.25f) * r * 1.5f, r * 0.17f, r * 0.17f, sun);
@@ -401,7 +434,16 @@ Rect App::drawBoard() {
   key.add(clock_.valid).add(clock_.hour, 2).add(clock_.minute, 2).add(clock_.day, 2).add(clock_.month, 2);
   key.add(clock_.weekday).add(" ").add(int(wifi_)).add(weather_.valid).add(weather_.day).add(" ");
   key.add(weather_.temp).add(" ").add(weather_.max).add(" ").add(weather_.min).add(" ").add(weather_.rain);
-  key.add(" ").add(weather_.code);
+  key.add(" ").add(weather_.code).add(" ").add(weather_.tomorrowMax).add(" ").add(weather_.tomorrowMin);
+  key.add(" ").add(weather_.tomorrowRain).add(" ").add(weather_.tomorrowCode);
+  // La tarjeta se turna cada 6 s: hoy, paraguas si va a llover, y manana
+  enum { HOY, PARAGUAS, MANANA } cards[3], card_ = HOY;
+  int count = 0;
+  cards[count++] = HOY;
+  if (weather_.rain >= 50) cards[count++] = PARAGUAS;
+  if (weather_.hasTomorrow) cards[count++] = MANANA;
+  if (weather_.valid) card_ = cards[now_ / 6000 % count];
+  key.add(" ").add(int(card_));
   bool same = !redraw_;
   for (int i = 0; i <= key.n; i++) {
     if (boardKey_[i] != key.s[i]) same = false;
@@ -445,19 +487,38 @@ Rect App::drawBoard() {
 
   canvas.roundRect(10, 158, 300, 72, 18, card);
   if (weather_.valid) {
-    drawWeatherIcon(50, 193, card);
-    Text t;
-    t.add(weather_.temp).add("°");
-    const int tx = canvas.text(kFontTemp, 90, 211, t.s, CREAM) + 8;
-    const char* sky = weatherText(weather_.code);
-    const int sx = maxv(tx, 160);
-    const bool fits = sx + Lienzo::textWidth(kFontTexto, sky) <= 300;
-    canvas.text(fits ? kFontTexto : kFontChica, sx, 189, sky, CREAM);
-    Text d;
-    d.add(weather_.min).add("° a ").add(weather_.max).add("° · ").add(weather_.rain).add("%");
-    const int dx = canvas.text(kFontChica, sx, 214, d.s, CREAM, 0.85f);
-    canvas.ellipse(dx + 9, 210, 3.6f, 4.2f, hex(0x8FD3FF));
-    canvas.triangle(dx + 5.8f, 208, dx + 12.2f, 208, dx + 9, 201, hex(0x8FD3FF));
+    const bool today = card_ != MANANA;
+    if (card_ == PARAGUAS) {
+      const Color cloth = hex(0xF2607A);
+      canvas.columns(24, 76, cloth, 1, [&](float x) {
+        const float u = (x - 50) / 26, scallop = (x - 24) / 17.34f;
+        return Span{194 - 25 * root(1 - u * u), 194 - 5 * sine((scallop - int(scallop)) * 0.5f)};
+      });
+      canvas.roundRect(48.5f, 166, 3, 47, 1.5f, CREAM);
+      canvas.ellipse(46, 212, 5.5f, 5, CREAM);
+      canvas.ellipse(46, 210.5f, 2.6f, 3.5f, card);
+      canvas.text(kFontTexto, 90, 189, "Lleva paraguas", CREAM);
+      Text d;
+      d.add(weather_.rain).add("% de lluvia hoy");
+      canvas.text(kFontChica, 90, 214, d.s, CREAM, 0.85f);
+    } else {
+      const int code = today ? weather_.code : weather_.tomorrowCode;
+      drawWeatherIcon(50, 193, card, code, today ? weather_.day : true);
+      Text t;
+      t.add(today ? weather_.temp : weather_.tomorrowMax).add("°");
+      const int tx = canvas.text(kFontTemp, 90, 211, t.s, CREAM) + 8;
+      const int sx = maxv(tx, 160);
+      Text sky;
+      sky.add(today ? weatherText(code) : "Mañana");
+      const bool fits = sx + Lienzo::textWidth(kFontTexto, sky.s) <= 300;
+      canvas.text(fits ? kFontTexto : kFontChica, sx, 189, sky.s, CREAM);
+      Text d;
+      d.add(today ? weather_.min : weather_.tomorrowMin).add("° a ").add(today ? weather_.max : weather_.tomorrowMax);
+      d.add("° · ").add(today ? weather_.rain : weather_.tomorrowRain).add("%");
+      const int dx = canvas.text(kFontChica, sx, 214, d.s, CREAM, 0.85f);
+      canvas.ellipse(dx + 9, 210, 3.6f, 4.2f, hex(0x8FD3FF));
+      canvas.triangle(dx + 5.8f, 208, dx + 12.2f, 208, dx + 9, 201, hex(0x8FD3FF));
+    }
   } else {
     const char* title = "Sin clima por ahora";
     const char* hint = "Zapopan · reintentando";
@@ -469,6 +530,70 @@ Rect App::drawBoard() {
   }
   // Punto rojo: el WiFi se cayo (hora y clima pueden estar viejos)
   if (wifi_ != Wifi::CONECTADO) canvas.ellipse(306, 14, 5, 5, hex(0xEC5B4B));
+  return canvas.touched;
+}
+
+// ---------- pomodoro ----------
+void App::startPhase(Phase p, uint32_t minutes) {
+  phase_ = p;
+  phaseLength_ = minutes * 60000;
+  phaseEnd_ = now_ + phaseLength_;
+}
+
+void App::stepPomodoro() {
+  if (alerting_ && int32_t(now_ - alertUntil_) >= 0) {
+    alerting_ = false;
+    if (!reacting_) react(phase_ == Phase::DESCANSO ? FELIZ : SORPRENDIDO, 4000);
+  }
+  if (phase_ == Phase::LISTO || int32_t(now_ - phaseEnd_) < 0) return;
+  if (phase_ == Phase::TRABAJO) {
+    done_++;
+    startPhase(Phase::DESCANSO, done_ % 4 ? 5 : 15);
+  } else {
+    phase_ = Phase::LISTO;  // el siguiente lo empieza la persona
+  }
+  alerting_ = true;
+  alertUntil_ = now_ + 10000;
+  reacting_ = false;
+}
+
+Rect App::drawPomodoro() {
+  const uint32_t left = phase_ == Phase::LISTO ? 25 * 60000 : phaseEnd_ - now_;
+  const int seconds = int((left + 999) / 1000);
+  const bool flash = alerting_ && (alertUntil_ - now_) / 500 % 2;  // parpadeo lento
+  const int key = seconds * 100 + int(phase_) * 16 + alerting_ * 8 + flash * 4 + done_ % 4;
+  if (!redraw_ && key == pomodoroKey_) return Rect();
+  pomodoroKey_ = key;
+  redraw_ = false;
+
+  const Color paper = phase_ == Phase::TRABAJO ? hex(0xA83238) : phase_ == Phase::DESCANSO ? hex(0x237F78) : INK;
+  const Color back = flash ? hex(0xFFC043) : paper, ink = flash ? INK : CREAM;
+  canvas.touched = Rect();
+  canvas.fill({0, 0, W, H}, back);
+  auto center = [&](const Font& f, int y, const char* t, float alpha = 1) {
+    canvas.text(f, (W - Lienzo::textWidth(f, t)) / 2, y, t, ink, alpha);
+  };
+  const char* title = phase_ == Phase::TRABAJO ? "A concentrarse" : phase_ == Phase::DESCANSO ? "Descanso" : "Pomodoro";
+  if (alerting_) title = phase_ == Phase::DESCANSO ? "¡Bien! Toca descansar" : "Se acabó el descanso";
+  center(kFontTexto, 40, title);
+
+  Text minutes, secs;
+  minutes.add(seconds / 60, 2);
+  secs.add(seconds % 60, 2);
+  const int wm = Lienzo::textWidth(kFontHora, minutes.s), wc = Lienzo::textWidth(kFontHora, ":");
+  int x = (W - wm - wc - Lienzo::textWidth(kFontHora, secs.s)) / 2;
+  x = canvas.text(kFontHora, x, 144, minutes.s, ink);
+  x = canvas.text(kFontHora, x, 136, ":", ink);
+  canvas.text(kFontHora, x, 144, secs.s, ink);
+
+  canvas.roundRect(30, 166, 260, 10, 5, ink, 0.25f);
+  if (phase_ != Phase::LISTO)
+    canvas.roundRect(30, 166, maxv(260 * (1 - float(left) / phaseLength_), 10.0f), 10, 5, ink);
+  // Un punto por pomodoro terminado; al cuarto toca descanso largo
+  const int full = done_ && done_ % 4 == 0 && phase_ == Phase::DESCANSO ? 4 : done_ % 4;
+  for (int i = 0; i < 4; i++) canvas.ellipse(130 + i * 20, 194, 5, 5, ink, i < full ? 1 : 0.25f);
+  center(kFontChica, 226, alerting_ ? "Toca BOOT para seguir"
+                          : phase_ == Phase::LISTO ? "Mantén BOOT para empezar" : "Mantén BOOT para detener", 0.85f);
   return canvas.touched;
 }
 

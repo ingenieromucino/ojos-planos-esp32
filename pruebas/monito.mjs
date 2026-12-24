@@ -15,6 +15,8 @@ assert.equal(e.pantalla(), 0);
 run(150, 1); run(100);
 assert.equal(e.pantalla(), 1);
 run(150, 1); run(100);
+assert.equal(e.pantalla(), 2);
+run(150, 1); run(100);
 assert.equal(e.pantalla(), 0);
 run(16, 1); run(200);
 assert.equal(e.pantalla(), 0);
@@ -71,6 +73,31 @@ console.log("ok   de noche la emocion elegida dura 30 s y vuelve el sueño");
   move(600, () => [0, 0, -1]); assert.equal(m.emocion(), 2); assert.ok(m.brillo() > 50);
   move(3000, () => [0, 0, -1]); assert.equal(m.emocion(), 0);
   console.log("ok   boca abajo se duerme y al levantarlo despierta; boca arriba no");
+}
+
+// Pomodoro
+{
+  const m = await make();
+  m.iniciar(3), m.wifi(2), m.reloj(1, 12, 0, 3, 23, 12), m.ponerPantalla(2);
+  let t = 1000;
+  const go = (ms, down = 0, step = 16) => { for (const end = t + ms; t < end; t += step) { m.boton(down, t); m.cuadro(t); } };
+  const min = 60000;
+  go(100); go(1100, 1); go(100); assert.equal(m.fase(), 1); assert.equal(m.pantalla(), 2);
+  go(1100, 1); go(100); assert.equal(m.fase(), 0);
+  go(1100, 1); go(100); m.ponerPantalla(1);
+  go(24.9 * min, 0, 100); assert.equal(m.fase(), 1);
+  go(0.2 * min, 0, 100); assert.equal(m.fase(), 2);
+  go(100, 1); go(100); assert.equal(m.pantalla(), 1);  // calla el aviso sin cambiar de pantalla
+  go(5 * min, 0, 100); assert.equal(m.fase(), 0);
+  go(20000, 0, 100); m.ponerPantalla(2);
+  for (let i = 2; i <= 4; i++) {
+    go(1100, 1); go(100); assert.equal(m.fase(), 1);
+    go(25.3 * min, 0, 100); assert.equal(m.fase(), 2);
+    go(5 * min, 0, 100); assert.equal(m.fase(), i === 4 ? 2 : 0);
+    go(20000, 0, 100);
+  }
+  go(10 * min, 0, 100); assert.equal(m.fase(), 0);
+  console.log("ok   pomodoro: 25/5, descanso largo al cuarto, se detiene y avisa en cualquier pantalla");
 }
 
 // Dibujar solo lo que cambia debe dar lo mismo que redibujar todo (sin rastros)

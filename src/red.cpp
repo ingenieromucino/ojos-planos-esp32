@@ -22,8 +22,8 @@ static const char* const TZ_MEXICO = "CST6";  // America/Mexico_City: UTC-6 todo
 static const char* const WEATHER_URL =
     "https://api.open-meteo.com/v1/forecast?latitude=20.7236&longitude=-103.3848"
     "&current=temperature_2m,weather_code,is_day"
-    "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max"
-    "&timezone=America%2FMexico_City&forecast_days=1";
+    "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code"
+    "&timezone=America%2FMexico_City&forecast_days=2";
 constexpr uint32_t WEATHER_EVERY = 15 * 60 * 1000, WEATHER_RETRY = 60 * 1000;
 constexpr uint32_t WEATHER_EXPIRES = 3 * 60 * 60 * 1000;
 constexpr uint32_t CONNECT_TIMEOUT = 15000, RECONNECT_EVERY = 30000, SCAN_TIMEOUT = 12000;
@@ -254,6 +254,13 @@ static bool fetchWeather() {
   w.max = lroundf(daily["temperature_2m_max"][0].as<float>());
   w.min = lroundf(daily["temperature_2m_min"][0].as<float>());
   w.rain = daily["precipitation_probability_max"][0] | 0;
+  if (daily["temperature_2m_max"][1].is<float>() && daily["temperature_2m_min"][1].is<float>()) {
+    w.hasTomorrow = true;
+    w.tomorrowMax = lroundf(daily["temperature_2m_max"][1].as<float>());
+    w.tomorrowMin = lroundf(daily["temperature_2m_min"][1].as<float>());
+    w.tomorrowRain = daily["precipitation_probability_max"][1] | 0;
+    w.tomorrowCode = daily["weather_code"][1] | -1;
+  }
   portENTER_CRITICAL(&lock);
   lastWeather = w;
   weatherAt = millis();
