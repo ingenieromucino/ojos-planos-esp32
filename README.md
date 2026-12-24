@@ -8,8 +8,8 @@ Se prueba y se instala desde el navegador: **https://ingenieromucino.github.io/o
 
 | Botón BOOT | Qué hace |
 |---|---|
-| Toque corto | Siguiente pantalla: Momo, tablero, concentración, recordatorios, ojos, disfraz, cumpleaños, cuenta regresiva, pila |
-| 1 segundo | Siguiente emoción: normal, feliz, sorprendido, enojado, sueño. En concentración, empieza o detiene; en recordatorios, elige cada cuánto; en ojos y disfraz, cambia; en cumpleaños y cuenta regresiva, elige la fecha |
+| Toque corto | Siguiente pantalla: Momo, tablero, concentración, recordatorios, ojos, disfraz, cumpleaños, cuenta regresiva, pila, celular |
+| 1 segundo | Siguiente emoción: normal, feliz, sorprendido, enojado, sueño. En concentración, empieza o detiene; en recordatorios, elige cada cuánto; en ojos y disfraz, cambia; en cumpleaños y cuenta regresiva, elige la fecha; en celular, cambia el código QR |
 
 | Movimiento | Qué hace |
 |---|---|
@@ -32,6 +32,9 @@ regresan solas a Momo a los 30 segundos.
 
 Con una pila LiPo de 3.7 V conectada, la pantalla de pila muestra cuánta queda (aproximado). Con 15% o menos Momo se ve
 cansado, enseña el porcentaje y baja la luz. La placa no le avisa al programa si está cargando.
+
+La pantalla de celular muestra un código QR. Al escanearlo se abre una página que sirve la propia placa (`src/comun/celular.*`), para mandarle
+mensajes de hasta 60 letras y cambiar emoción, pantalla, ajustes y nombre. Funciona solo en el mismo WiFi.
 
 El nombre se escribe en la página antes de instalar y Momo se presenta con él. Va por USB a un sector propio de
 la memoria (`web/nombre.js`, partición `nombre`); no pasa por el repositorio ni por internet.
@@ -67,6 +70,10 @@ No hay redes ni contraseñas en este repositorio. La clave se manda por USB (Imp
 en la memoria de la placa solo si logró conectar. Esa memoria no está cifrada: antes de regalar la
 placa, reinstala marcando *Erase device*. Actualizar sin marcarlo conserva el WiFi.
 
+El control por celular pide una clave de 12 letras al azar que crea cada placa y que solo viaja en el código QR. Quien lo
+escanee y esté en el mismo WiFi puede manejar a Momo. Para sacar a todos, mantén BOOT un segundo en esa pantalla y el código cambia.
+Va por HTTP sin cifrar dentro de la red de casa; no permite ver ni cambiar el WiFi.
+
 ## Pines
 
 **ESP32-S3-LCD-2.** Confirmados con el [demo oficial](https://files.waveshare.com/wiki/ESP32-S3-LCD-2/ESP32-S3-LCD-2-Demo.zip) de Waveshare:
@@ -79,7 +86,7 @@ sensor QMI8658 (0x6B), pila AXP2101 (0x34) y codec ES8311 (0x18); I2S con MCLK 4
 ## Cómo está hecho
 
 - `lib/monito/`: dibujo, animación, botón y modo noche, en C++ sin dependencias.
-- `src/comun/`: programa principal, WiFi, Improv, hora, clima y nombre, igual para las dos placas.
+- `src/comun/`: programa principal, WiFi, Improv, hora, clima, nombre y control por celular, igual para las dos placas.
 - `src/placa_lcd2/` y `src/placa_touch/`: lo propio de cada placa. Cumplen lo que pide `src/comun/placa.h`.
 - `simulador/` y `web/`: la página. El simulador es `lib/monito` compilado a WebAssembly.
 - `pruebas/`: pruebas sin placa.

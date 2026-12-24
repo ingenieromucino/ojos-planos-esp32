@@ -3,7 +3,11 @@
 #include "Arduino.h"
 enum { WL_DISCONNECTED = 6, WL_CONNECTED = 3 };
 enum { WIFI_STA, WIFI_AUTH_OPEN = 0, WIFI_AUTH_WPA2 = 3, WIFI_SCAN_RUNNING = -1 };
+struct FakeIP {
+  String toString() { return "127.0.0.1"; }
+};
 struct FakeWiFi {
+  FakeIP localIP() { return {}; }
   uint32_t onlineAt = 0, scanAt = 0;
   void persistent(bool) {}
   void setAutoReconnect(bool) {}

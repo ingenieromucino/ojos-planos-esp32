@@ -21,14 +21,14 @@ const make = async (hour = 12) => {
   go(100);
   return { m, go, swipe, tap, hold, heard };
 };
-const CARA = 0, POMODORO = 2, OJOS = 4, CUMPLE = 6, SONIDO = 9;
+const CARA = 0, POMODORO = 2, OJOS = 4, CUMPLE = 6, CELULAR = 9, SONIDO = 10;
 const S = { CAMBIO: 2, FELIZ: 3, PIQUETE: 8, RONRONEO: 9, TERMINO: 10 };
 
 {
   const { m, swipe, go } = await make();
   assert.deepEqual([m.ancho(), m.alto()], [466, 466]);
-  for (let i = 1; i <= 10; i++) { swipe(-160); assert.equal(m.pantalla(), i % 10); }
-  swipe(160); assert.equal(m.pantalla(), SONIDO); swipe(160); assert.equal(m.pantalla(), 8);
+  for (let i = 1; i <= 11; i++) { swipe(-160); assert.equal(m.pantalla(), i % 11); }
+  swipe(160); assert.equal(m.pantalla(), SONIDO); swipe(160); assert.equal(m.pantalla(), CELULAR);
   m.ponerPantalla(CARA); go(200, (k) => [233, 150 + 160 * k]); go(100); assert.equal(m.pantalla(), CARA);
   console.log("ok   deslizar cambia de pantalla en los dos sentidos; en vertical no");
 }
@@ -77,6 +77,15 @@ const S = { CAMBIO: 2, FELIZ: 3, PIQUETE: 8, RONRONEO: 9, TERMINO: 10 };
   assert.equal(m.volteado(), 1);
   m.ponerPantalla(1); swipe(-160); assert.equal(m.pantalla(), 0);  // de cabeza, el sentido se invierte
   console.log("ok   de cabeza el dedo tambien se voltea");
+}
+{
+  const { m, tap, hold, go, heard } = await make();
+  const put = (s) => { const b = new Uint8Array(m.memory.buffer, m.texto(), 256); b.fill(0); b.set(new TextEncoder().encode(s)); };
+  put("http://192.168.1.50/#abcdefghjkmn"); m.enlace(); m.ponerPantalla(CELULAR); go(100);
+  tap(233, 233); assert.equal(m.otraClave(), 0); hold(); assert.equal(m.otraClave(), 1);
+  put("Ya voy"); m.mensaje(); m.ponerPantalla(CARA); go(200); assert.equal(m.avisando(), 1); assert.ok(heard.has(11));
+  tap(233, 233); assert.equal(m.avisando(), 0); assert.equal(m.pantalla(), CARA);
+  console.log("ok   celular: un roce no cambia la clave; el mensaje suena y se quita tocando");
 }
 {
   const { m } = await make();

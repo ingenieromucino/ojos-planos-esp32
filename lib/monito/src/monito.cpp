@@ -117,6 +117,7 @@ static int monthDays(int month) {
 }
 
 void App::setSettings(const Settings& s) {
+  const int before = set_.reminders;
   set_ = s;
   if (s.eyes >= EYE_COLORS) set_.eyes = 0;
   if (s.costume > int(Costume::COUNT)) set_.costume = 0;
@@ -125,7 +126,8 @@ void App::setSettings(const Settings& s) {
   };
   check(set_.birthday), check(set_.event);
   if (s.volume > 3) set_.volume = 2;
-  setReminders(s.reminders);
+  if (s.reminders != before) setReminders(s.reminders);
+  redraw_ = true;
 }
 
 void App::step(int dir) {
@@ -150,9 +152,10 @@ void App::longPress() {
   }
   switch (screen_) {
     case POMODORO:
-      if (phase_ == Phase::LISTO) startPhase(Phase::TRABAJO, 25);
-      else phase_ = Phase::LISTO;
-      ring_ = false;
+      focus(phase_ == Phase::LISTO);
+      break;
+    case CELULAR:
+      if (link_[0]) rekey_ = true;
       break;
     case RECORDATORIOS: {
       const int every = set_.reminders;
@@ -238,8 +241,8 @@ void App::tap(float x, float y) {
     else play(Sound::PIQUETE);
     return;
   }
-  // Detener la concentracion pide dejar el dedo, para no perderla por un roce
-  if (screen_ != TABLERO && screen_ != PILA && !(screen_ == POMODORO && phase_ != Phase::LISTO)) longPress();
+  // Detener la concentracion o cambiar la clave del celular pide dejar el dedo: no por un roce
+  if (screen_ != TABLERO && screen_ != PILA && screen_ != CELULAR && !(screen_ == POMODORO && phase_ != Phase::LISTO)) longPress();
 }
 
 // ---------- sonido ----------
@@ -333,7 +336,8 @@ Rect App::frame(uint32_t ms) {
   // Las pantallas de ajustes y la de pila regresan solas al monito
   if (now_ - touchedAt_ > 30000 && !pressed_ && !alerting_) {
     if (edit_) edit_ = 0, redraw_ = true;
-    if ((screen_ >= RECORDATORIOS && screen_ <= CUMPLE) || screen_ >= PILA) setScreen(CARA);
+    if ((screen_ >= RECORDATORIOS && screen_ <= CUMPLE) || screen_ == PILA || screen_ == SONIDO) setScreen(CARA);
+    if (screen_ == CELULAR && now_ - touchedAt_ > 120000) setScreen(CARA);  // tiempo para escanear
   }
   stepPomodoro();
   stepReminders();
@@ -345,7 +349,8 @@ Rect App::frame(uint32_t ms) {
   return show == CARA || show == OJOS || show == DISFRAZ ? drawFace() : show == TABLERO ? drawBoard()
          : show == POMODORO ? drawPomodoro()
          : show == RECORDATORIOS ? drawReminders()
-         : show == PILA ? drawBattery() : show == SONIDO ? drawSound() : drawDate();
+         : show == PILA ? drawBattery() : show == SONIDO ? drawSound()
+         : show == CELULAR ? drawPhone() : show == MENSAJE ? drawMessage() : drawDate();
 }
 
 // ---------- animacion ----------
@@ -362,6 +367,48 @@ bool readName(const uint8_t* in, char* out) {
   for (int i = 0; i < n; i++) out[i] = char(in[10 + i]);
   out[n] = 0;
   return true;
+}
+
+void writeName(const char* name, uint8_t* out) {
+  const char* magic = "MONITO1:";
+  int n = 0;
+  uint8_t sum = 0x5A;
+  for (int i = 0; i < NAME_SECTOR; i++) out[i] = 0xFF;
+  for (int i = 0; i < 8; i++) out[i] = uint8_t(magic[i]);
+  for (; name[n] && n < NAME_BYTES - 1; n++) out[10 + n] = uint8_t(name[n]), sum += out[10 + n];
+  out[8] = uint8_t(n);
+  out[9] = sum;
+}
+
+int cleanText(const char* in, char* out, int letters) {
+  int n = 0, count = 0;
+  bool space = false;
+  while (*in && count < letters) {
+    const uint8_t a = uint8_t(*in++);
+    int code = a, size = 1;
+    if (a >= 0x80) {
+      if ((a & 0xE0) != 0xC0 || (uint8_t(*in) & 0xC0) != 0x80) continue;  // emojis y bytes sueltos
+      code = (a & 31) << 6 | (uint8_t(*in++) & 63);
+      size = 2;
+    }
+    if (code <= 32) {
+      space = n > 0;
+      continue;
+    }
+    bool known = false;
+    for (int i = 0; i < kFontTexto.count && !known; i++) known = kFontTexto.glyphs[i].code == code;
+    if (!known) continue;
+    if (space) {
+      if (count + 1 >= letters) break;  // ya no cabe otra palabra
+      out[n++] = ' ', count++;
+    }
+    space = false;
+    if (size == 2) out[n++] = char(0xC0 | code >> 6), out[n++] = char(0x80 | (code & 63));
+    else out[n++] = char(code);
+    count++;
+  }
+  out[n] = 0;
+  return n;
 }
 
 void App::setName(const char* name, bool newborn) {
@@ -935,6 +982,14 @@ Rect App::drawBoard() {
 }
 
 // ---------- pomodoro ----------
+static constexpr uint32_t MESSAGE_MS = 300000;
+
+void App::focus(bool start) {
+  ring_ = false;
+  if (!start) phase_ = Phase::LISTO;
+  else if (phase_ == Phase::LISTO) startPhase(Phase::TRABAJO, 25);
+}
+
 void App::startPhase(Phase p, uint32_t minutes) {
   phase_ = p;
   phaseLength_ = minutes * 60000;
@@ -952,7 +1007,7 @@ void App::alert(Screen s, uint32_t ms) {
 void App::stepPomodoro() {
   if (alerting_ && int32_t(now_ - alertUntil_) >= 0) {
     alerting_ = false;
-    if (!reacting_) react(alertScreen_ == RECORDATORIOS || phase_ == Phase::DESCANSO ? FELIZ : SORPRENDIDO, 4000);
+    if (!reacting_) react(alertScreen_ != POMODORO || phase_ == Phase::DESCANSO ? FELIZ : SORPRENDIDO, 4000);
   }
   if (phase_ != Phase::LISTO && int32_t(now_ - phaseEnd_) >= 0) {
     if (phase_ == Phase::TRABAJO) {
@@ -963,7 +1018,13 @@ void App::stepPomodoro() {
     }
     ring_ = true;
   }
-  if (ring_ && !configuring()) {
+  if (mail_ && !configuring()) {
+    mail_ = false;
+    messageKey_ = -1;
+    redraw_ = true;
+    alert(MENSAJE, MESSAGE_MS);
+  }
+  if (ring_ && !configuring() && !(alerting_ && alertScreen_ == MENSAJE)) {
     ring_ = false;
     alert(POMODORO, 10000);
   }
@@ -1249,6 +1310,111 @@ Rect App::drawSound() {
   center(kFontTexto, 178, LEVELS[set_.volume]);
   center(kFontChica, 204, "De noche no hace ruido", 0.85f);
   center(kFontChica, 226, CAMBIAR " para cambiar", 0.7f);
+  return canvas.touched;
+}
+
+// ---------- celular ----------
+void App::setLink(const char* url) {
+  bool same = true;
+  int n = 0;
+  for (; url[n] && n < QR_BYTES; n++) same &= link_[n] == url[n], link_[n] = url[n];
+  same &= link_[n] == 0;
+  link_[n] = 0;
+  if (!same && screen_ == CELULAR) redraw_ = true;
+}
+
+Rect App::drawPhone() {
+  if (!redraw_) return Rect();
+  redraw_ = false;
+  canvas.touched = Rect();
+  canvas.clear(hex(0x4B3A8C));
+  bool code[QR_SIZE][QR_SIZE] = {};
+  if (!link_[0] || !makeQr(link_, code)) {
+    auto center = [&](const Font& f, int y, const char* t, float alpha) {
+      canvas.text(f, (W - Lienzo::textWidth(f, t)) / 2, y, t, CREAM, alpha);
+    };
+    center(kFontTexto, 40, "Celular", 1);
+    center(kFontTexto, 112, "Primero necesito WiFi", 1);
+    center(kFontChica, 146, "Ponlo desde la página", 0.85f);
+    return canvas.touched;
+  }
+  // 4 modulos de margen, como pide el estandar. Va en pixeles enteros, sin agrandar, para que
+  // salga nitido; en la redonda queda al centro.
+  constexpr int M = ROUND ? 8 : 6;
+  constexpr int QX = ROUND ? (PW - QR_SIZE * M) / 2 : 33, QY = QX, EDGE = 4 * M;
+  canvas.fill({QX - EDGE, QY - EDGE, QX + QR_SIZE * M + EDGE, QY + QR_SIZE * M + EDGE}, hex(0xFFFFFF));
+  for (int y = 0; y < QR_SIZE; y++)
+    for (int x = 0; x < QR_SIZE; x++)
+      if (code[y][x]) canvas.fill({QX + x * M, QY + y * M, QX + x * M + M, QY + y * M + M}, hex(0x000000));
+  if (ROUND) {
+    auto center = [&](const Font& f, int y, const char* t) {
+      canvas.text(f, (W - Lienzo::textWidth(f, t)) / 2, y, t, CREAM);
+    };
+    center(kFontTexto, -14, "Celular");
+    center(kFontChica, 262, "Escanea en el mismo WiFi");
+    return canvas.touched;
+  }
+  auto side = [&](const Font& f, int y, const char* t, float alpha) {
+    canvas.text(f, 275 - Lienzo::textWidth(f, t) / 2, y, t, CREAM, alpha);
+  };
+  side(kFontTexto, 50, "Celular", 1);
+  side(kFontChica, 92, "Escanea", 0.9f);
+  side(kFontChica, 113, "con la", 0.9f);
+  side(kFontChica, 134, "cámara", 0.9f);
+  side(kFontChica, 184, "Mismo", 0.7f);
+  side(kFontChica, 205, "WiFi", 0.7f);
+  return canvas.touched;
+}
+
+void App::message(const char* text) {
+  cleanText(text, message_, MESSAGE_LETTERS);
+  mail_ = message_[0] != 0;
+}
+
+Rect App::drawMessage() {
+  const uint32_t rest = alertUntil_ - now_;
+  const bool flash = rest > MESSAGE_MS - 6000 && rest / 500 % 2;
+  if (!redraw_ && messageKey_ == flash) return Rect();
+  messageKey_ = flash;
+  redraw_ = false;
+  canvas.touched = Rect();
+  canvas.clear(flash ? hex(0xFFC043) : hex(0xE0508F));
+  canvas.roundRect(12, 12, 296, 176, 24, CREAM);
+  canvas.triangle(56, 184, 96, 184, 60, 212, CREAM);
+
+  // Se parte en renglones por palabras; una palabra enorme se corta donde quepa
+  Text lines[5];
+  int count = 0;
+  for (const char* p = message_; *p && count < 5;) {
+    Text& line = lines[count];
+    const char* end = p;  // hasta donde cabe
+    const char* word = nullptr;
+    while (*end) {
+      const char* next = end + 1;
+      while ((uint8_t(*next) & 0xC0) == 0x80) next++;
+      const int before = line.n;
+      for (const char* c = end; c < next && line.n < 95; c++) line.s[line.n++] = *c;
+      line.s[line.n] = 0;
+      if (Lienzo::textWidth(kFontTexto, line.s) > 264) {
+        line.s[line.n = before] = 0;
+        break;
+      }
+      if (*end == ' ') word = end;
+      end = next;
+    }
+    if (*end && *end != ' ' && word) {
+      line.s[line.n = int(word - p)] = 0;
+      end = word;
+    }
+    p = end;
+    while (*p == ' ') p++;
+    count++;
+  }
+  int y = 100 - (count - 1) * 15 + 8;
+  for (int i = 0; i < count; i++, y += 30)
+    canvas.text(kFontTexto, (W - Lienzo::textWidth(kFontTexto, lines[i].s)) / 2, y, lines[i].s, INK);
+  const char* hint = SEGUIR " para quitarlo";
+  canvas.text(kFontChica, 300 - Lienzo::textWidth(kFontChica, hint), 220, hint, flash ? INK : CREAM, 0.9f);
   return canvas.touched;
 }
 

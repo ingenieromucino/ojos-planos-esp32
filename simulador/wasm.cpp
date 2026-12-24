@@ -51,6 +51,17 @@ static int16_t audio[1600];
 API int decir(int s) { voz.play(Sound(s)); return voz.busy(); }
 API int16_t* oir() { voz.render(audio, 1600); return audio; }  // 0.1 s a 16 kHz
 API int hablando() { return voz.busy(); }
+static char text[256];
+API char* texto() { return text; }
+API void enlace() { app.setLink(text); }
+API void mensaje() { app.message(text); }
+API int limpiar(int letters) {
+  static char out[512];
+  const int n = cleanText(text, out, letters);
+  for (int i = 0; i <= n && i < 255; i++) text[i] = out[i];
+  return n;
+}
+API int otraClave() { return app.takeRekey(); }
 API int volteado() { return app.flipped(); }
 API int pantalla() { return app.screen(); }
 API int emocion() { return app.emotion(); }

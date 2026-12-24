@@ -38,6 +38,9 @@ async function iniciar() {
     m.iniciar(crypto.getRandomValues(new Uint32Array(1))[0]);
     m.wifi(2);
     m.disfraz(disfraz);
+    // Codigo de ejemplo: el de la placa abre su propia pagina
+    new TextEncoder().encodeInto("https://ingenieromucino.github.io/ojos-planos-esp32/", new Uint8Array(m.memory.buffer, m.texto(), 256));
+    m.enlace();
     m.clima(...clima);
     m.clima2(...manana);
   };

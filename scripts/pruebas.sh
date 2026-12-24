@@ -12,8 +12,14 @@ sed -i -E 's#(from "\./[a-z/-]+)"#\1.js"#' .cache/improv/dist/util/*.js .cache/i
 echo '{"type":"module"}' > .cache/improv/dist/package.json
 g++ -std=gnu++17 -O1 -w -DFW_VERSION='"1.2.3"' -Ipruebas/falsos -Ilib/monito/src -I"$L/Improv/src" -I"$L/ArduinoJson/src" \
   -o .cache/red_falsa pruebas/red_falsa.cpp src/comun/red.cpp "$L/Improv/src/improv.cpp" -pthread &
+RED=$!
+ld -r -b binary -o .cache/celular_html.o src/comun/celular.html
+g++ -std=gnu++17 -O1 -w -Ipruebas/falsos -Ilib/monito/src -I"$L/ArduinoJson/src" -z noexecstack \
+  -o .cache/celular_falsa pruebas/celular_falsa.cpp src/comun/celular.cpp lib/monito/src/*.cpp .cache/celular_html.o -pthread &
+CELULAR=$!
 { [ -f web/monito.wasm ] && [ -f web/monito-redondo.wasm ]; } || scripts/build_wasm.sh
 node pruebas/monito.mjs
 node pruebas/touch.mjs
-wait $!
+wait $RED; wait $CELULAR
 node pruebas/improv.mjs .cache/red_falsa "$PWD/.cache/improv/dist/serial.js"
+node pruebas/celular.mjs .cache/celular_falsa
