@@ -16,6 +16,7 @@ async function iniciar() {
   const lienzo = $("#pantalla"), ctx = lienzo.getContext("2d"), boot = $("#boot");
   m.iniciar(crypto.getRandomValues(new Uint32Array(1))[0]);
   m.wifi(2);
+  m.disfraz(0);  // en la pagina empieza normal; el disfraz se elige en la lista
   m.clima(1, 24, 28, 12, 10, 2, 1);
   m.clima2(26, 11, 40, 3);
   let notaClima = "Clima de ejemplo.";
