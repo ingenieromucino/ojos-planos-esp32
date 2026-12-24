@@ -20,7 +20,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let [proc, c] = board();
 const info = await c.initialize(3000);
-assert.deepEqual([info.firmware, info.version, info.chipFamily], ["Monito", "1.2.3", "ESP32-S3"]);
+assert.deepEqual([info.firmware, info.version, info.chipFamily], ["Momito", "1.2.3", "ESP32-S3"]);
 assert.equal(c.state, 2);
 console.log("ok   la pagina reconoce la placa sin configurar");
 

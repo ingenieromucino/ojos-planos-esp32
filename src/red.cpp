@@ -98,7 +98,7 @@ static bool onCommand(const improv::ImprovCommand& cmd) {
       break;
     }
     case improv::GET_DEVICE_INFO:
-      sendResponse(improv::GET_DEVICE_INFO, {"Monito", FW_VERSION, "ESP32-S3", "Monito de escritorio"});
+      sendResponse(improv::GET_DEVICE_INFO, {"Momito", FW_VERSION, "ESP32-S3", "Momito"});
       break;
     case improv::GET_WIFI_NETWORKS:
       if (scanning || provisioning) break;  // la respuesta en curso sirve para ambas

@@ -114,7 +114,7 @@ function iniciar() {
   };
   const EXPLICA = {
     tiempo: "La placa no contestó. Desconéctala, conéctala otra vez y repite.",
-    muda: "La placa no contestó. Revisa que tenga el monito instalado, desconéctala, conéctala y repite.",
+    muda: "La placa no contestó. Revisa que tenga Momito instalado, desconéctala, conéctala y repite.",
     corte: "Se cortó la conexión con la placa. Revisa el cable y repite.",
     rechazo: "No se pudo conectar. Revisa la clave y que la red sea de 2.4 GHz. Tu WiFi anterior sigue guardado.",
   };
@@ -166,7 +166,7 @@ function iniciar() {
       clave.value = "";
       await soltar();
       buscar.textContent = "Elegir mi placa";
-      decir("¡Listo! El monito ya tiene WiFi. En unos segundos sale la hora, y el clima puede tardar un minuto.", "bien");
+      decir("¡Listo! Momito ya tiene WiFi. En unos segundos sale la hora, y el clima puede tardar un minuto.", "bien");
     } catch (e) {
       decir(EXPLICA[e.message] ?? "Algo falló: " + e.message, "error");
       if (e.message !== "rechazo") { await soltar(); buscar.textContent = "Elegir mi placa"; }
