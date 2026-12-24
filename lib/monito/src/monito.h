@@ -7,7 +7,9 @@ namespace monito {
 
 enum Emotion : uint8_t { NORMAL, FELIZ, SORPRENDIDO, ENOJADO, SUENO, EMOTION_COUNT,
                          MAREADO = EMOTION_COUNT };  // MAREADO solo sale al sacudirlo, no con el boton
-enum Screen : uint8_t { CARA, TABLERO, POMODORO, RECORDATORIOS, SCREEN_COUNT };
+enum Screen : uint8_t { CARA, TABLERO, POMODORO, RECORDATORIOS, OJOS, SCREEN_COUNT };
+enum class Costume : uint8_t { NINGUNO, NAVIDAD, ANO_NUEVO, AMOR, PATRIAS, MUERTOS };
+constexpr int EYE_COLORS = 7;
 enum class Phase : uint8_t { LISTO, TRABAJO, DESCANSO };
 enum class Wifi : uint8_t { SIN_CONFIGURAR, CONECTANDO, CONECTADO, SIN_SENAL };
 
@@ -55,12 +57,16 @@ class App {
   bool night() const { return clock_.valid && (clock_.hour >= 23 || clock_.hour < 7); }
   uint8_t brightness() const { return !alerting_ && (night() || faceDown_) ? 20 : 255; }
   Screen screen() const { return screen_; }
-  Emotion emotion() const { return reacting_ ? reaction_ : sleeping_ || faceDown_ ? SUENO : emotion_; }
+  Emotion emotion() const { return reacting_ ? reaction_ : screen_ == OJOS ? NORMAL : sleeping_ || faceDown_ ? SUENO : emotion_; }
   void setScreen(Screen s) { screen_ = s; redraw_ = true; }
   void setEmotion(Emotion e);
   // Cada cuantos minutos recuerda tomar agua, estirarse y descansar la vista; 0 = apagado
   int reminders() const { return every_; }
   void setReminders(int minutes) { every_ = minutes, remindAt_ = now_ + minutes * 60000u; }
+  int eyeColor() const { return eyeColor_; }
+  void setEyeColor(int c) { eyeColor_ = c >= 0 && c < EYE_COLORS ? c : 0; }
+  Costume costume() const;                         // segun la fecha
+  void forceCostume(int c) { forced_ = c; }  // para el simulador; -1 = segun la fecha
   bool alerting() const { return alerting_; }
   Phase phase() const { return phase_; }
   float lookX() const { return lookX_; }
@@ -82,9 +88,8 @@ class App {
   void stepReminders();
   void drawReminderIcon(int kind, float cx, float cy, Color ink);
   Rect drawReminders();
-  bool christmas() const {
-    return clock_.valid && (clock_.month == 12 || (clock_.month == 1 && clock_.day <= 6));
-  }
+  void drawCostumeBack();
+  void heart(float cx, float cy, float r, Color c, float alpha = 1);
 
   Clock clock_;
   Weather weather_;
@@ -126,6 +131,7 @@ class App {
   Screen shown_ = CARA;
   int pomodoroKey_ = -1;
   Screen alertScreen_ = POMODORO;
+  int eyeColor_ = 0, forced_ = -1;
   int every_ = 0, kind_ = 2, remindersKey_ = -1;
   uint32_t remindAt_ = 0;
 

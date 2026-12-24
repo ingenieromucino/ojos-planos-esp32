@@ -34,6 +34,8 @@ async function iniciar() {
   reloj();
   setInterval(reloj, 1000);
 
+  $("#disfraz").addEventListener("change", (e) => { m.disfraz(+e.target.value); m.ponerPantalla(0); });
+
   const soltar = () => { abajo = false; };
   boot.addEventListener("pointerdown", (e) => { boot.setPointerCapture(e.pointerId); abajo = true; });
   for (const ev of ["pointerup", "pointercancel", "blur"]) boot.addEventListener(ev, soltar);

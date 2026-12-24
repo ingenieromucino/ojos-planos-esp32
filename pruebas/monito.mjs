@@ -19,6 +19,8 @@ assert.equal(e.pantalla(), 2);
 run(150, 1); run(100);
 assert.equal(e.pantalla(), 3);
 run(150, 1); run(100);
+assert.equal(e.pantalla(), 4);
+run(150, 1); run(100);
 assert.equal(e.pantalla(), 0);
 run(16, 1); run(200);
 assert.equal(e.pantalla(), 0);
@@ -127,11 +129,29 @@ console.log("ok   de noche la emocion elegida dura 30 s y vuelve el sueño");
   console.log("ok   recordatorios: se eligen, avisan a tiempo y no interrumpen sueño ni pomodoro");
 }
 
+// Disfraces y color de ojos
+{
+  const m = await make();
+  m.iniciar(3), m.wifi(2);
+  assert.equal(m.disfrazHoy(), 0);  // sin fecha no hay disfraz
+  const on = (month, day) => (m.reloj(1, 12, 0, 3, day, month), m.disfrazHoy());
+  for (const [month, day, want] of [[11, 30, 0], [12, 1, 1], [12, 24, 1], [12, 30, 1], [12, 31, 2], [1, 1, 2], [1, 2, 1],
+    [1, 6, 1], [1, 7, 0], [2, 13, 0], [2, 14, 3], [2, 15, 0], [9, 12, 0], [9, 13, 4], [9, 16, 4], [9, 17, 0],
+    [10, 30, 0], [10, 31, 5], [11, 1, 5], [11, 2, 5], [11, 3, 0]]) assert.equal(on(month, day), want, `${day}/${month}`);
+  let t = 1000;
+  const go = (ms, down = 0) => { for (const end = t + ms; t < end; t += 16) { m.boton(down, t); m.cuadro(t); } };
+  m.reloj(1, 23, 30, 3, 5, 5), m.ponerPantalla(4), go(100);
+  assert.equal(m.emocion(), 0);  // en esa pantalla abre los ojos aunque sea de noche
+  for (let i = 1; i <= 7; i++) { go(1100, 1); go(100); assert.equal(m.ojos(), i % 7); assert.equal(m.pantalla(), 4); }
+  console.log("ok   disfraces en sus fechas y siete colores de ojos");
+}
+
 // Dibujar solo lo que cambia debe dar lo mismo que redibujar todo (sin rastros)
 const a = await make(), b = await make();
 for (const x of [a, b]) x.iniciar(99), x.wifi(2), x.reloj(1, 12, 0, 3, 23, 12);
 for (let i = 0, ms = 1; i < 2500; i++, ms += 16) {
   if (i % 400 === 399) for (const x of [a, b]) x.ponerEmocion(((i / 400) | 0) % 5);
+  if (i % 250 === 0) for (const x of [a, b]) x.disfraz((i / 250) % 6);
   b.ponerPantalla(0);
   if (i > 1500 && i < 1600) for (const x of [a, b]) x.mover(Math.sin(i / 2) * 2, 1, 0, ms);
   const pa = a.cuadro(ms), pb = b.cuadro(ms);

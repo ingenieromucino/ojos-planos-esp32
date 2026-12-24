@@ -45,6 +45,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .opciones button { min-height: 44px; padding: .35rem 1rem; border-radius: 999px; border: 2px solid currentColor; background: transparent; }
 .opciones button[aria-pressed=true] { background: var(--tinta); border-color: var(--tinta); color: var(--papel); }
 .hero.oscuro .opciones button[aria-pressed=true] { background: var(--papel); border-color: var(--papel); color: var(--tinta); }
+.disfraz { display: flex; gap: .6rem; align-items: center; }
+.disfraz select { font: inherit; color: inherit; min-height: 44px; padding: .35rem 1rem; border-radius: 999px; border: 2px solid currentColor; background: transparent; }
+.disfraz option { color: var(--tinta); background: var(--papel); }
 .noche { display: flex; gap: .6rem; align-items: center; min-height: 44px; }
 .noche input { width: 22px; height: 22px; accent-color: var(--tinta); }
 .nota { font-size: .95rem; }

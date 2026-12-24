@@ -61,6 +61,7 @@ void setup() {
     Preferences p;
     if (p.begin("ajustes", true)) {
       app.setReminders(p.getUChar("recordar", 0));
+      app.setEyeColor(p.getUChar("ojos", 0));
       p.end();
     }
   }
@@ -83,14 +84,16 @@ void loop() {
   static float gx = 0, gy = 0, gz = 0;
   if (sensor::read(gx, gy, gz)) app.motion(gx, gy, gz, start);
 
-  static int reminders = app.reminders();
-  static uint32_t remindersAt = 0;
-  if (reminders != app.reminders()) reminders = app.reminders(), remindersAt = start | 1;
-  if (remindersAt && start - remindersAt > 3000) {  // al dejar de cambiarlo, para no gastar la memoria
-    remindersAt = 0;
+  static int reminders = app.reminders(), eyes = app.eyeColor();
+  static uint32_t changedAt = 0;
+  if (reminders != app.reminders() || eyes != app.eyeColor())
+    reminders = app.reminders(), eyes = app.eyeColor(), changedAt = start | 1;
+  if (changedAt && start - changedAt > 3000) {  // al dejar de cambiarlo, para no gastar la memoria
+    changedAt = 0;
     Preferences p;
     if (p.begin("ajustes", false)) {
       p.putUChar("recordar", reminders);
+      p.putUChar("ojos", eyes);
       p.end();
     }
   }

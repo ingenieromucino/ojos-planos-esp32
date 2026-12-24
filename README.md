@@ -7,8 +7,8 @@ Se prueba y se instala desde el navegador: **https://ingenieromucino.github.io/o
 
 | Botón BOOT | Qué hace |
 |---|---|
-| Toque corto | Siguiente pantalla: monito, tablero, pomodoro, recordatorios |
-| 1 segundo | Siguiente emoción: normal, feliz, sorprendido, enojado, sueño. En pomodoro, empieza o detiene; en recordatorios, elige cada cuánto |
+| Toque corto | Siguiente pantalla: monito, tablero, pomodoro, recordatorios, ojos |
+| 1 segundo | Siguiente emoción: normal, feliz, sorprendido, enojado, sueño. En pomodoro, empieza o detiene; en recordatorios, elige cada cuánto; en ojos, cambia el color |
 
 | Movimiento | Qué hace |
 |---|---|
@@ -22,7 +22,10 @@ Recordatorios: agua, estirarse y descansar la vista, por turnos, cada 30, 60 o 9
 elección se guarda en la placa. Esperan si hay un pomodoro de trabajo, si es de noche o si está boca abajo.
 
 El tablero alterna el clima de hoy, el de mañana y un aviso de paraguas si hay
-50% o más de probabilidad de lluvia. Del 1 de diciembre al 6 de enero trae gorro navideño.
+50% o más de probabilidad de lluvia. 
+
+Se disfraza solo según la fecha: Navidad (1 de diciembre al 6 de enero), Año Nuevo (31 de diciembre y 1 de enero),
+14 de febrero, fiestas patrias (13 al 16 de septiembre) y Día de Muertos (31 de octubre al 2 de noviembre).
 
 De 11 pm a 7 am baja el brillo y le da sueño. Si eliges otra emoción a esas horas, dura 30 segundos.
 Sin WiFi el monito funciona; faltan la hora y el clima.

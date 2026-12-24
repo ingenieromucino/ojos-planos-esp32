@@ -17,6 +17,12 @@ static const Look LOOKS[EMOTION_COUNT + 1] = {
     {{47, 47, 0.64f, -0.06f, 0.00f, 24, -58, -0.14f, 4, 11, 3, 5, 0.45f}, hex(0x3A4A82)},
     {{51, 53, 0.04f, -0.05f, 0.00f, 20, -76, -0.30f, 5, 23, 0, 0, 0.25f}, hex(0x9CC56B)},
 };
+static const struct {
+  const char* name;
+  Color color;
+} EYES[EYE_COLORS] = {{"negros", INK},           {"cafés", hex(0x8A4B24)}, {"color miel", hex(0xC98A1B)},
+                      {"verdes", hex(0x2E9E5B)}, {"azules", hex(0x2F7FD6)}, {"morados", hex(0x8A4FD0)},
+                      {"rosas", hex(0xE0508F)}};
 static constexpr Color NIGHT_SKIN = hex(0x1C2447);
 
 // ---------- utilidades de texto (sin libc, para WebAssembly) ----------
@@ -98,6 +104,8 @@ void App::button(bool down, uint32_t ms) {
     } else if (screen_ == POMODORO) {
       if (phase_ == Phase::LISTO) startPhase(Phase::TRABAJO, 25);
       else phase_ = Phase::LISTO;
+    } else if (screen_ == OJOS) {
+      eyeColor_ = (eyeColor_ + 1) % EYE_COLORS;
     } else if (screen_ == RECORDATORIOS) {
       setReminders(every_ == 0 ? 30 : every_ == 30 ? 60 : every_ == 60 ? 90 : 0);
     } else {
@@ -166,7 +174,7 @@ Rect App::frame(uint32_t ms) {
   const Screen show = alerting_ ? alertScreen_ : reacting_ ? CARA : screen_;
   if (show != shown_) redraw_ = true;
   shown_ = show;
-  return show == CARA ? drawFace() : show == TABLERO ? drawBoard()
+  return show == CARA || show == OJOS ? drawFace() : show == TABLERO ? drawBoard()
          : show == POMODORO ? drawPomodoro() : drawReminders();
 }
 
@@ -204,6 +212,7 @@ void App::stepFace(float dt) {
   }
   if (leaning_ && e != SUENO && e != MAREADO) goalX_ = leanX_, goalY_ = leanY_, lookWait_ = 0.4f;
   if (e == MAREADO) goalX_ = sine(spin_) * 0.6f, goalY_ = sine(spin_ + 0.25f) * 0.6f, lookWait_ = 0.4f;
+  if (screen_ == OJOS && !reacting_) goalX_ = goalY_ = 0, lookWait_ = 0.4f;
   spin_ += dt * 0.9f;
   if (spin_ >= 1) spin_ -= 1;
   const float f = minv(dt * (e == SUENO ? 4 : 17), 1.0f);
@@ -232,6 +241,30 @@ void App::stepFace(float dt) {
 }
 
 // ---------- cara ----------
+// Corazon de radio 1: tramo vertical en u (-1..1)
+static Span heartSpan(float u) {
+  const float a = u < 0 ? -u : u, d = a - 0.5f;
+  return Span{-0.4f - root(0.25f - d * d), 1 - 1.4f * a};
+}
+void App::heart(float cx, float cy, float r, Color c, float alpha) {
+  canvas.columns(cx - r, cx + r, c, alpha, [&](float x) {
+    const Span h = heartSpan((x - cx) / r);
+    return Span{cy + h.top * r, cy + h.bottom * r};
+  });
+}
+
+Costume App::costume() const {
+  if (forced_ >= 0) return Costume(forced_);
+  if (!clock_.valid) return Costume::NINGUNO;
+  const int day = clock_.month * 100 + clock_.day;
+  if (day == 1231 || day == 101) return Costume::ANO_NUEVO;
+  if (day >= 1201 || day <= 106) return Costume::NAVIDAD;
+  if (day == 214) return Costume::AMOR;
+  if (day >= 913 && day <= 916) return Costume::PATRIAS;
+  if (day >= 1031 && day <= 1102) return Costume::MUERTOS;
+  return Costume::NINGUNO;
+}
+
 void App::drawEye(int side, float cx, float cy) {
   const Pose& p = pose_;
   const float rx = p.eyeW + blink_ * 2, ry = p.eyeH;
@@ -272,7 +305,17 @@ void App::drawEye(int side, float cx, float cy) {
       disc(sine(a + 0.25f) * r - gx + cx, side * sine(a) * r - gy + cy, 3, INK);
     }
   } else {
-    disc(0, 0, p.pupil, INK);
+    if (costume() == Costume::AMOR && screen_ != OJOS) {  // pupilas de corazon
+      const float r = p.pupil * 1.25f;
+      canvas.columns(gx - r, gx + r, hex(0xE0304F), 1, [&](float x) {
+        const float e = edge(x, rx, ry);
+        const Span h = heartSpan((x - gx) / r);
+        return Span{maxv(maxv(gy + h.top * r, cy - e), lidY(x)), minv(gy + h.bottom * r, cy + e)};
+      });
+    } else {
+      disc(0, 0, p.pupil, EYES[eyeColor_].color);
+      if (eyeColor_) disc(0, 0, p.pupil * 0.62f, INK);
+    }
     disc(-p.pupil * 0.34f, -p.pupil * 0.36f, p.pupil * 0.32f, CREAM);
     disc(p.pupil * 0.36f, p.pupil * 0.38f, p.pupil * 0.15f, CREAM);
   }
@@ -292,7 +335,51 @@ void App::drawEye(int side, float cx, float cy) {
   }
 }
 
-// Gorro navideno: del 1 de diciembre al 6 de enero
+// Lo que va detras de los ojos
+void App::drawCostumeBack() {
+  static constexpr Color PARTY[] = {hex(0xF2607A), hex(0xFFC043), hex(0x4FB4F0), hex(0xFFFDF8), hex(0x8A4FD0)};
+  switch (costume()) {
+    case Costume::NAVIDAD:
+      drawHat();
+      break;
+    case Costume::ANO_NUEVO:
+      for (int i = 0; i < 26; i++) {  // confeti
+        const float y = float((i * 83 + now_ / (22 + i % 4 * 5)) % 250) - 5;
+        canvas.ellipse(8 + i * 97 % 306 + 5 * sine(y / 80 + i * 0.3f), y, 3 + i % 3, 2.5f + i % 2, PARTY[i % 5]);
+      }
+      for (int i = 0; i < 10; i++) canvas.triangle(i * 32 + 2, 0, i * 32 + 30, 0, i * 32 + 16, 26, PARTY[i % 5]);
+      break;
+    case Costume::AMOR:
+      for (int i = 0; i < 6; i++) {
+        const float t = float((now_ + i * 1300) % 7800) / 7800;
+        const float fade = t < 0.15f ? t / 0.15f : t > 0.75f ? (1 - t) * 4 : 1;
+        heart((i * 53 + 22) % 300 + 10 + 6 * sine(t * 2), 235 - t * 225, 7 + i % 3 * 2, hex(0xE0304F), fade * 0.8f);
+      }
+      break;
+    case Costume::PATRIAS: {  // ala del sombrero con liston tricolor
+      auto brim = [&](float from, float to, Color c) {
+        canvas.columns(0, W, c, 1, [&](float x) {
+          const float u = (x - 160) / 160, y = 7 * u * u;
+          return Span{maxv(from - y, 0.0f), to - y};
+        });
+      };
+      brim(0, 28, hex(0xD9A441));
+      brim(8, 13, hex(0x1E8449)), brim(13, 18, hex(0xFFFDF8)), brim(18, 23, hex(0xC8283C));
+      break;
+    }
+    case Costume::MUERTOS:
+      for (int i = 0; i < 12; i++) {  // corona de cempasuchil
+        const float x = 6 + i * 28;
+        canvas.ellipse(x, 6, 15, 15, hex(0xF28C28));
+        canvas.ellipse(x, 6, 9, 9, hex(0xFFC043));
+        canvas.ellipse(x, 6, 4, 4, hex(0xF28C28));
+      }
+      break;
+    default:
+      break;
+  }
+}
+
 void App::drawHat() {
   const Color red = hex(0xC8283C), fur = hex(0xFFFDF8);
   const float swing = sine(breath_) * 3 - lookX_ * 5;
@@ -324,10 +411,16 @@ Rect App::drawFace() {
   const float hx = lookX_ * 7, hy = lookY_ * 4 + bob;  // la cabeza sigue un poco a los ojos
   const float eyeY = 112 + hy;
 
-  if (christmas()) drawHat();
+  const Costume wearing = costume();
+  drawCostumeBack();
   for (int side = -1; side <= 1; side += 2) {
     const float cx = 160 + side * 63 + hx;
     canvas.ellipse(160 + side * 116 + hx * 1.2f, 180 + hy, 19, 10.5f, mix(skin_, PINK, 0.75f), p.blush * 0.8f);
+    if (wearing == Costume::MUERTOS) {  // petalos alrededor del ojo
+      for (int i = 0; i < 16; i++)
+        canvas.ellipse(cx + sine(i / 16.0f) * (p.eyeW + 6), eyeY + sine(i / 16.0f + 0.25f) * (p.eyeH + 6), 10, 10,
+                       i & 1 ? hex(0xF28C28) : hex(0xE0304F));
+    }
     drawEye(side, cx, eyeY);
     // Ceja
     const float by = eyeY + p.browY + blink_ * 3 - lookY_ * 2, bw = 27;
@@ -359,6 +452,35 @@ Rect App::drawFace() {
     });
   }
 
+  if (wearing == Costume::PATRIAS) {  // bigote
+    const float by = my - 21;
+    canvas.columns(mx - 38, mx + 38, INK, 1, [&](float x) {
+      const float u = (x < mx ? mx - x : x - mx) / 38;
+      const float y = by + 5 * sine(u * 0.6f) - 6 * u * u * u;
+      const float t = 6.5f * root(1 - u) * (0.55f + 0.45f * minv(u * 5, 1.0f));
+      return Span{y - t, y + t};
+    });
+  } else if (wearing == Costume::MUERTOS) {  // nariz y costuras de calaverita
+    canvas.columns(mx - 9, mx + 9, line, 1, [&](float x) {
+      const Span h = heartSpan((x - mx) / 9);
+      return Span{my - 34 - h.bottom * 11, my - 34 - h.top * 11};
+    });
+    for (int i = -2; i <= 2; i++) {
+      const float x = mx + i * w * 0.42f;
+      const Span m = mouth(x, 5);
+      canvas.roundRect(x - 1.5f, m.top, 3, m.bottom - m.top, 1.5f, line);
+    }
+  }
+
+  if (screen_ == OJOS && !reacting_) {
+    canvas.roundRect(16, 184, 288, 52, 16, INK);
+    Text t;
+    t.add("Ojos ").add(EYES[eyeColor_].name);
+    canvas.text(kFontTexto, (W - Lienzo::textWidth(kFontTexto, t.s)) / 2, 206, t.s, CREAM);
+    const char* hint = "Mantén BOOT para cambiar";
+    canvas.text(kFontChica, (W - Lienzo::textWidth(kFontChica, hint)) / 2, 228, hint, CREAM, 0.85f);
+  }
+
   if (emotion() == SUENO) {  // zzz
     for (int i = 0; i < 3; i++) {
       float t = breath_ + i / 3.0f;
@@ -368,7 +490,7 @@ Rect App::drawFace() {
     }
   }
 
-  if (phase_ != Phase::LISTO) {  // avance del pomodoro
+  if (phase_ != Phase::LISTO && screen_ != OJOS) {  // avance del pomodoro
     const float left = float(int32_t(phaseEnd_ - now_)) / phaseLength_;
     canvas.roundRect(20, 231, 280, 5, 2.5f, line, 0.25f);
     canvas.roundRect(20, 231, maxv(280 * clampv(1 - left, 0.0f, 1.0f), 5.0f), 5, 2.5f, line);
