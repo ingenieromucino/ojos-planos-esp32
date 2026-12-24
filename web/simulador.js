@@ -53,8 +53,6 @@ async function iniciar() {
   const suave = (s, dura) => Math.min(1, s / 0.25, Math.max(0, (dura - s) / 0.25));
   const MOVIMIENTOS = {
     sacudir: [1.6, (s) => [Math.sin(s * 28) * 2, 1 + Math.sin(s * 23) * 0.8, 0]],
-    izquierda: [1.8, (s) => { const a = -0.6 * suave(s, 1.8); return [Math.sin(a), Math.cos(a), 0]; }],
-    derecha: [1.8, (s) => { const a = 0.6 * suave(s, 1.8); return [Math.sin(a), Math.cos(a), 0]; }],
     voltear: [4.5, (s) => { const a = Math.PI / 2 * suave(s, 4.5); return [0, Math.cos(a), Math.sin(a)]; }],
   };
   let movimiento = null, desde = 0;
