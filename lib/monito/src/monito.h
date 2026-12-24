@@ -45,7 +45,7 @@ class App {
   Rect frame(uint32_t ms);
 
   bool night() const { return clock_.valid && (clock_.hour >= 23 || clock_.hour < 7); }
-  uint8_t brightness() const { return night() ? 20 : 200; }
+  uint8_t brightness() const { return night() ? 20 : 255; }
   Screen screen() const { return screen_; }
   Emotion emotion() const { return sleeping_ ? SUENO : emotion_; }
   void setScreen(Screen s) { screen_ = s; redraw_ = true; }
