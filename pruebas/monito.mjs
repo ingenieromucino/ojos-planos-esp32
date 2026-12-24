@@ -17,6 +17,8 @@ assert.equal(e.pantalla(), 1);
 run(150, 1); run(100);
 assert.equal(e.pantalla(), 2);
 run(150, 1); run(100);
+assert.equal(e.pantalla(), 3);
+run(150, 1); run(100);
 assert.equal(e.pantalla(), 0);
 run(16, 1); run(200);
 assert.equal(e.pantalla(), 0);
@@ -98,6 +100,31 @@ console.log("ok   de noche la emocion elegida dura 30 s y vuelve el sueño");
   }
   go(10 * min, 0, 100); assert.equal(m.fase(), 0);
   console.log("ok   pomodoro: 25/5, descanso largo al cuarto, se detiene y avisa en cualquier pantalla");
+}
+
+// Recordatorios
+{
+  const m = await make();
+  m.iniciar(3), m.wifi(2), m.reloj(1, 12, 0, 3, 23, 12), m.ponerPantalla(3);
+  let t = 1000;
+  const go = (ms, down = 0, step = 16) => { for (const end = t + ms; t < end; t += step) { m.boton(down, t); m.cuadro(t); } };
+  const min = 60000;
+  assert.equal(m.recordar(), 0);
+  for (const want of [30, 60, 90, 0, 30]) { go(1100, 1); go(100); assert.equal(m.recordar(), want); }
+  m.ponerPantalla(1);
+  go(29.9 * min, 0, 100); assert.equal(m.avisando(), 0);
+  go(0.2 * min, 0, 100); assert.equal(m.avisando(), 1);
+  go(100, 1); go(100); assert.equal(m.avisando(), 0); assert.equal(m.pantalla(), 1);
+  m.reloj(1, 23, 30, 3, 23, 12); go(40 * min, 0, 100); assert.equal(m.avisando(), 0);  // de noche espera
+  m.reloj(1, 7, 0, 3, 23, 12); go(200); assert.equal(m.avisando(), 1);
+  go(20000); m.ponerPantalla(2); go(28 * min, 0, 100); go(1100, 1); go(100); assert.equal(m.fase(), 1);
+  go(24 * min, 0, 100); assert.equal(m.avisando(), 0);  // no interrumpe el pomodoro
+  while (m.fase() === 1) go(100);
+  go(1100, 1); go(100); assert.equal(m.fase(), 2);  // el primer toque calla el aviso del pomodoro...
+  assert.equal(m.avisando(), 1);                    // ...y ya en el descanso sale el recordatorio pendiente
+  go(20000); assert.equal(m.avisando(), 0); m.ponerPantalla(3); for (let i = 0; i < 3; i++) { go(1100, 1); go(100); }
+  assert.equal(m.recordar(), 0); go(100 * min, 0, 100); assert.equal(m.avisando(), 0);
+  console.log("ok   recordatorios: se eligen, avisan a tiempo y no interrumpen sueño ni pomodoro");
 }
 
 // Dibujar solo lo que cambia debe dar lo mismo que redibujar todo (sin rastros)

@@ -7,7 +7,7 @@ namespace monito {
 
 enum Emotion : uint8_t { NORMAL, FELIZ, SORPRENDIDO, ENOJADO, SUENO, EMOTION_COUNT,
                          MAREADO = EMOTION_COUNT };  // MAREADO solo sale al sacudirlo, no con el boton
-enum Screen : uint8_t { CARA, TABLERO, POMODORO, SCREEN_COUNT };
+enum Screen : uint8_t { CARA, TABLERO, POMODORO, RECORDATORIOS, SCREEN_COUNT };
 enum class Phase : uint8_t { LISTO, TRABAJO, DESCANSO };
 enum class Wifi : uint8_t { SIN_CONFIGURAR, CONECTANDO, CONECTADO, SIN_SENAL };
 
@@ -58,6 +58,10 @@ class App {
   Emotion emotion() const { return reacting_ ? reaction_ : sleeping_ || faceDown_ ? SUENO : emotion_; }
   void setScreen(Screen s) { screen_ = s; redraw_ = true; }
   void setEmotion(Emotion e);
+  // Cada cuantos minutos recuerda tomar agua, estirarse y descansar la vista; 0 = apagado
+  int reminders() const { return every_; }
+  void setReminders(int minutes) { every_ = minutes, remindAt_ = now_ + minutes * 60000u; }
+  bool alerting() const { return alerting_; }
   Phase phase() const { return phase_; }
   float lookX() const { return lookX_; }
   void rest() { awake_ = false; }  // termina los 30 s despierto de noche
@@ -74,6 +78,10 @@ class App {
   void startPhase(Phase p, uint32_t minutes);
   void stepPomodoro();
   Rect drawPomodoro();
+  void alert(Screen s, uint32_t ms);
+  void stepReminders();
+  void drawReminderIcon(int kind, float cx, float cy, Color ink);
+  Rect drawReminders();
   bool christmas() const {
     return clock_.valid && (clock_.month == 12 || (clock_.month == 1 && clock_.day <= 6));
   }
@@ -117,6 +125,9 @@ class App {
   bool alerting_ = false;
   Screen shown_ = CARA;
   int pomodoroKey_ = -1;
+  Screen alertScreen_ = POMODORO;
+  int every_ = 0, kind_ = 2, remindersKey_ = -1;
+  uint32_t remindAt_ = 0;
 
   char boardKey_[96] = {};
 };

@@ -30,6 +30,8 @@ API void mover(float x, float y, float z, uint32_t ms) { app.motion(x, y, z, ms)
 API int pantalla() { return app.screen(); }
 API int emocion() { return app.emotion(); }
 API float miradaX() { return app.lookX(); }
+API int recordar() { return app.reminders(); }
+API int avisando() { return app.alerting(); }
 API int fase() { return int(app.phase()); }
 API int brillo() { return app.brightness(); }
 API void ponerEmocion(int e) { app.setEmotion(Emotion(e)); }

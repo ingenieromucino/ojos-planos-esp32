@@ -98,6 +98,8 @@ void App::button(bool down, uint32_t ms) {
     } else if (screen_ == POMODORO) {
       if (phase_ == Phase::LISTO) startPhase(Phase::TRABAJO, 25);
       else phase_ = Phase::LISTO;
+    } else if (screen_ == RECORDATORIOS) {
+      setReminders(every_ == 0 ? 30 : every_ == 30 ? 60 : every_ == 60 ? 90 : 0);
     } else {
       setEmotion(Emotion((emotion() + 1) % EMOTION_COUNT));
       if (screen_ != CARA) setScreen(CARA);  // para que se vea el cambio
@@ -158,12 +160,14 @@ Rect App::frame(uint32_t ms) {
   }
   stepFace(dt);
   stepPomodoro();
-  // Un aviso del pomodoro sale en cualquier pantalla. Si reacciona a un movimiento, se
+  stepReminders();
+  // Un aviso sale en cualquier pantalla. Si reacciona a un movimiento, se
   // asoma la cara y luego regresa lo que estaba.
-  const Screen show = alerting_ ? POMODORO : reacting_ ? CARA : screen_;
+  const Screen show = alerting_ ? alertScreen_ : reacting_ ? CARA : screen_;
   if (show != shown_) redraw_ = true;
   shown_ = show;
-  return show == CARA ? drawFace() : show == TABLERO ? drawBoard() : drawPomodoro();
+  return show == CARA ? drawFace() : show == TABLERO ? drawBoard()
+         : show == POMODORO ? drawPomodoro() : drawReminders();
 }
 
 // ---------- animacion ----------
@@ -540,10 +544,17 @@ void App::startPhase(Phase p, uint32_t minutes) {
   phaseEnd_ = now_ + phaseLength_;
 }
 
+void App::alert(Screen s, uint32_t ms) {
+  alerting_ = true;
+  alertScreen_ = s;
+  alertUntil_ = now_ + ms;
+  reacting_ = false;
+}
+
 void App::stepPomodoro() {
   if (alerting_ && int32_t(now_ - alertUntil_) >= 0) {
     alerting_ = false;
-    if (!reacting_) react(phase_ == Phase::DESCANSO ? FELIZ : SORPRENDIDO, 4000);
+    if (!reacting_) react(alertScreen_ == RECORDATORIOS || phase_ == Phase::DESCANSO ? FELIZ : SORPRENDIDO, 4000);
   }
   if (phase_ == Phase::LISTO || int32_t(now_ - phaseEnd_) < 0) return;
   if (phase_ == Phase::TRABAJO) {
@@ -552,9 +563,7 @@ void App::stepPomodoro() {
   } else {
     phase_ = Phase::LISTO;  // el siguiente lo empieza la persona
   }
-  alerting_ = true;
-  alertUntil_ = now_ + 10000;
-  reacting_ = false;
+  alert(POMODORO, 10000);
 }
 
 Rect App::drawPomodoro() {
@@ -594,6 +603,94 @@ Rect App::drawPomodoro() {
   for (int i = 0; i < 4; i++) canvas.ellipse(130 + i * 20, 194, 5, 5, ink, i < full ? 1 : 0.25f);
   center(kFontChica, 226, alerting_ ? "Toca BOOT para seguir"
                           : phase_ == Phase::LISTO ? "Mantén BOOT para empezar" : "Mantén BOOT para detener", 0.85f);
+  return canvas.touched;
+}
+
+// ---------- recordatorios ----------
+static const char* const REMIND_TITLE[] = {"Toma agua", "Estírate", "Descansa la vista"};
+static const char* const REMIND_HINT[] = {"Un vasito y sigues", "Párate y mueve los brazos", "Mira algo lejos 20 segundos"};
+
+void App::stepReminders() {
+  if (!every_ || int32_t(now_ - remindAt_) < 0) return;
+  // No interrumpe el trabajo del pomodoro, el sueno ni otro aviso: espera a que terminen
+  if (alerting_ || reacting_ || phase_ == Phase::TRABAJO || night() || faceDown_) return;
+  kind_ = (kind_ + 1) % 3;
+  remindAt_ = now_ + every_ * 60000u;
+  alert(RECORDATORIOS, 12000);
+}
+
+void App::drawReminderIcon(int kind, float cx, float cy, Color ink) {
+  auto stroke = [&](float x0, float y0, float x1, float y1, float r) {
+    for (int i = 0; i <= 14; i++) canvas.ellipse(mix(x0, x1, i / 14.0f), mix(y0, y1, i / 14.0f), r, r, ink);
+  };
+  if (kind == 0) {  // vaso con agua
+    auto glass = [&](float grow, float top, Color c) {
+      const float w = 30 + grow, b = 21 + grow;
+      canvas.columns(cx - w, cx + w, c, 1, [&](float x) {
+        const float d = x < cx ? cx - x : x - cx;
+        return Span{cy + top, d < b ? cy + 42 + grow : cy + 42 + grow - (d - b) / (w - b) * (84 + grow)};
+      });
+    };
+    glass(4, -44, ink);
+    glass(0, -44, hex(0xDDF3FF));
+    glass(0, -18, hex(0x4FB4F0));
+  } else if (kind == 1) {  // monito estirandose
+    canvas.ellipse(cx, cy - 24, 12, 12, ink);
+    stroke(cx, cy - 6, cx, cy + 16, 6);
+    stroke(cx, cy - 2, cx - 25, cy - 38, 4);
+    stroke(cx, cy - 2, cx + 25, cy - 38, 4);
+    stroke(cx, cy + 16, cx - 14, cy + 42, 4.5f);
+    stroke(cx, cy + 16, cx + 14, cy + 42, 4.5f);
+  } else {  // ojo cerrado
+    canvas.columns(cx - 40, cx + 40, ink, 1, [&](float x) {
+      const float u = (x - cx) / 40, y = cy - 6 + 22 * (1 - u * u);
+      return Span{y - 4, y + 4};
+    });
+    for (int k = -2; k <= 2; k++) {
+      const float u = k * 0.4f, y = cy - 6 + 22 * (1 - u * u);
+      stroke(cx + u * 40, y, cx + u * 52, y + 16 - (k < 0 ? -k : k) * 2, 3);
+    }
+  }
+}
+
+Rect App::drawReminders() {
+  const bool flash = alerting_ && (alertUntil_ - now_) / 500 % 2;
+  const int32_t wait = remindAt_ - now_;
+  const int left = every_ && wait > 0 ? (wait + 59999) / 60000 : 0;
+  const int key = left * 1000 + every_ * 8 + kind_ * 2 + (flash ? 1 : 0) + alerting_ * 1000000;
+  if (!redraw_ && key == remindersKey_) return Rect();
+  remindersKey_ = key;
+  redraw_ = false;
+
+  const Color back = flash ? hex(0xFFC043) : hex(0x2F5DA8), ink = flash ? INK : CREAM;
+  canvas.touched = Rect();
+  canvas.fill({0, 0, W, H}, back);
+  auto center = [&](const Font& f, int y, const char* t, float alpha = 1) {
+    canvas.text(f, (W - Lienzo::textWidth(f, t)) / 2, y, t, ink, alpha);
+  };
+  if (alerting_) {
+    drawReminderIcon(kind_, 160, 84, ink);
+    center(kFontTexto, 170, REMIND_TITLE[kind_]);
+    center(kFontChica, 196, REMIND_HINT[kind_], 0.9f);
+    center(kFontChica, 226, "Toca BOOT para seguir", 0.7f);
+    return canvas.touched;
+  }
+  center(kFontTexto, 40, "Recordatorios");
+  if (every_) {
+    Text n, next;
+    n.add(every_);
+    const int w = Lienzo::textWidth(kFontHora, n.s) + 8 + Lienzo::textWidth(kFontTexto, "min");
+    const int x = canvas.text(kFontHora, (W - w) / 2, 144, n.s, ink);
+    canvas.text(kFontTexto, x + 8, 144, "min", ink);
+    if (left) next.add("El siguiente en ").add(left).add(" min");
+    else next.add("El siguiente, en cuanto se pueda");
+    center(kFontChica, 184, next.s, 0.9f);
+  } else {
+    center(kFontTexto, 108, "Apagados");
+    center(kFontChica, 142, "Agua, estirarte y descansar", 0.85f);
+    center(kFontChica, 164, "la vista cada cierto tiempo", 0.85f);
+  }
+  center(kFontChica, 226, every_ ? "Mantén BOOT para cambiar" : "Mantén BOOT para prenderlos", 0.85f);
   return canvas.touched;
 }
 

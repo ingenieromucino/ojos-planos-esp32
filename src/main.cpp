@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <Preferences.h>
 #include <monito.h>
 
 #include "board.h"
@@ -57,6 +58,11 @@ void setup() {
     lcd.gfx().println("Error: sin memoria PSRAM");
   } else {
     app.begin(framebuffer, esp_random());
+    Preferences p;
+    if (p.begin("ajustes", true)) {
+      app.setReminders(p.getUChar("recordar", 0));
+      p.end();
+    }
   }
   red::begin();
 }
@@ -76,6 +82,18 @@ void loop() {
   app.button(digitalRead(PIN_BOOT) == LOW, start);
   static float gx = 0, gy = 0, gz = 0;
   if (sensor::read(gx, gy, gz)) app.motion(gx, gy, gz, start);
+
+  static int reminders = app.reminders();
+  static uint32_t remindersAt = 0;
+  if (reminders != app.reminders()) reminders = app.reminders(), remindersAt = start | 1;
+  if (remindersAt && start - remindersAt > 3000) {  // al dejar de cambiarlo, para no gastar la memoria
+    remindersAt = 0;
+    Preferences p;
+    if (p.begin("ajustes", false)) {
+      p.putUChar("recordar", reminders);
+      p.end();
+    }
+  }
 
   // Se dibuja en memoria y se manda solo la zona que cambio: asi no parpadea
   const monito::Rect r = app.frame(start);
