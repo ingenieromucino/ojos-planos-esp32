@@ -50,10 +50,8 @@ async function iniciar() {
   });
 
   // Movimientos de ejemplo: la gravedad que sentiria la placa en cada instante (segundos)
-  const suave = (s, dura) => Math.min(1, s / 0.25, Math.max(0, (dura - s) / 0.25));
   const MOVIMIENTOS = {
     sacudir: [1.6, (s) => [Math.sin(s * 28) * 2, 1 + Math.sin(s * 23) * 0.8, 0]],
-    voltear: [4.5, (s) => { const a = Math.PI / 2 * suave(s, 4.5); return [0, Math.cos(a), Math.sin(a)]; }],
   };
   let movimiento = null, desde = 0;
   $("#movimientos").addEventListener("click", (e) => {
