@@ -818,7 +818,7 @@ Rect App::drawPomodoro() {
   auto center = [&](const Font& f, int y, const char* t, float alpha = 1) {
     canvas.text(f, (W - Lienzo::textWidth(f, t)) / 2, y, t, ink, alpha);
   };
-  const char* title = phase_ == Phase::TRABAJO ? "A concentrarse" : phase_ == Phase::DESCANSO ? "Descanso" : "Pomodoro";
+  const char* title = phase_ == Phase::TRABAJO ? "A concentrarse" : phase_ == Phase::DESCANSO ? "Descanso" : "Concentración";
   if (alerting_) title = phase_ == Phase::DESCANSO ? "¡Bien! Toca descansar" : "Se acabó el descanso";
   center(kFontTexto, 40, title);
 

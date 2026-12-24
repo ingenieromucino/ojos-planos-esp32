@@ -7,8 +7,8 @@ Se prueba y se instala desde el navegador: **https://ingenieromucino.github.io/o
 
 | Botón BOOT | Qué hace |
 |---|---|
-| Toque corto | Siguiente pantalla: monito, tablero, pomodoro, recordatorios, ojos, disfraz, cumpleaños, cuenta regresiva, pila |
-| 1 segundo | Siguiente emoción: normal, feliz, sorprendido, enojado, sueño. En pomodoro, empieza o detiene; en recordatorios, elige cada cuánto; en ojos y disfraz, cambia; en cumpleaños y cuenta regresiva, elige la fecha |
+| Toque corto | Siguiente pantalla: monito, tablero, concentración, recordatorios, ojos, disfraz, cumpleaños, cuenta regresiva, pila |
+| 1 segundo | Siguiente emoción: normal, feliz, sorprendido, enojado, sueño. En concentración, empieza o detiene; en recordatorios, elige cada cuánto; en ojos y disfraz, cambia; en cumpleaños y cuenta regresiva, elige la fecha |
 
 | Movimiento | Qué hace |
 |---|---|
@@ -16,10 +16,10 @@ Se prueba y se instala desde el navegador: **https://ingenieromucino.github.io/o
 | Inclinarlo | Mira hacia ese lado; si lo dejas así, se acostumbra en unos segundos |
 | Pantalla hacia la mesa | Se duerme y baja el brillo; al levantarlo despierta sorprendido |
 
-Pomodoro: 25 minutos de trabajo y 5 de descanso (15 cada cuatro). Avisa con la pantalla y sigue corriendo
+Concentración (técnica pomodoro): 25 minutos de trabajo y 5 de descanso (15 cada cuatro). Avisa con la pantalla y sigue corriendo
 aunque cambies de pantalla. 
 Recordatorios: agua, estirarse y descansar la vista, por turnos, cada 30, 60 o 90 minutos. Vienen apagados y la
-elección se guarda en la placa. Esperan si hay un pomodoro de trabajo, si es de noche o si está boca abajo.
+elección se guarda en la placa. Esperan si estás en los 25 minutos de trabajo, si es de noche o si está boca abajo.
 
 El tablero alterna el clima de hoy, el de mañana y un aviso de paraguas si hay
 50% o más de probabilidad de lluvia. 
