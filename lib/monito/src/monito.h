@@ -2,12 +2,14 @@
 // La placa y el simulador de la pagina usan exactamente este codigo.
 #pragma once
 #include "lienzo.h"
+#include "qr.h"
 
 namespace monito {
 
 enum Emotion : uint8_t { NORMAL, FELIZ, SORPRENDIDO, ENOJADO, SUENO, EMOTION_COUNT,
                          MAREADO = EMOTION_COUNT };  // MAREADO solo sale al sacudirlo, no con el boton
-enum Screen : uint8_t { CARA, TABLERO, POMODORO, RECORDATORIOS, OJOS, DISFRAZ, CUMPLE, CUENTA, PILA, SCREEN_COUNT };
+enum Screen : uint8_t { CARA, TABLERO, POMODORO, RECORDATORIOS, OJOS, DISFRAZ, CUMPLE, CUENTA, PILA, CELULAR, SCREEN_COUNT,
+                        MENSAJE = SCREEN_COUNT };  // MENSAJE solo sale como aviso
 enum class Costume : uint8_t { NINGUNO, NAVIDAD, ANO_NUEVO, AMOR, PATRIAS, MUERTOS, CUMPLE, COUNT };
 constexpr int EYE_COLORS = 7;
 enum class Phase : uint8_t { LISTO, TRABAJO, DESCANSO };
@@ -52,6 +54,10 @@ constexpr int POSE_FIELDS = sizeof(Pose) / sizeof(float);
 // Nombre escrito por la pagina: "MONITO1:", largo, suma y texto UTF-8 (hasta 12 letras)
 constexpr int NAME_BYTES = 25, NAME_SECTOR = 10 + NAME_BYTES - 1;
 bool readName(const uint8_t* sector, char* out);
+void writeName(const char* name, uint8_t* sector);  // NAME_SECTOR bytes
+// Deja solo lo que la pantalla sabe dibujar, sin espacios de mas. out: 2 * letters + 1 bytes
+int cleanText(const char* in, char* out, int letters);
+constexpr int NAME_LETTERS = 12, MESSAGE_LETTERS = 60;
 
 class App {
  public:
@@ -67,6 +73,16 @@ class App {
   bool batteryLow() const { return low_; }
   // Se presenta al encender; si es recien instalado, primero abre los ojos como al nacer
   void setName(const char* name, bool newborn);
+  const char* name() const { return name_; }
+  // Control por celular: direccion del codigo QR ("" = sin WiFi) y lo que se puede ordenar
+  void setLink(const char* url);
+  const char* link() const { return link_; }
+  const char* lastMessage() const { return message_; }
+  bool takeRekey() { const bool r = rekey_; rekey_ = false; return r; }  // pidieron otra clave
+  void message(const char* text);
+  void focus(bool start);
+  int focusLeft() const { return phase_ == Phase::LISTO ? 0 : int(phaseEnd_ - now_) / 1000; }
+  void show(Emotion e) { setEmotion(e); if (!configuring()) setScreen(CARA); }
   bool greeting() const { return greetUntil_ && int32_t(greetUntil_ - now_) > 0; }
   void button(bool pressed, uint32_t ms);  // llamar seguido con el estado de BOOT
   // Hacia donde jala la gravedad vista desde la pantalla, en g: x derecha, y abajo,
@@ -80,7 +96,8 @@ class App {
   bool flipped() const { return flipped_; }
   bool night() const { return clock_.valid && (clock_.hour >= 23 || clock_.hour < 7); }
   uint8_t brightness() const {
-    if (!alerting_ && (night() || faceDown_)) return 20;
+    // Un mensaje del celular no ilumina el cuarto de noche
+    if ((!alerting_ || alertScreen_ == MENSAJE) && (night() || faceDown_)) return 20;
     return low_ ? 110 : 255;  // con poca pila baja la luz para que dure mas
   }
   Screen screen() const { return screen_; }
@@ -123,6 +140,8 @@ class App {
   Date& slot() { return screen_ == CUMPLE ? set_.birthday : set_.event; }
   Rect drawDate();
   Rect drawBattery();
+  Rect drawPhone();
+  Rect drawMessage();
   void drawCostumeBack();
   void drawCake();
   void heart(float cx, float cy, float r, Color c, float alpha = 1);
@@ -177,6 +196,10 @@ class App {
   int dateKey_ = -1;
   int kind_ = 2, remindersKey_ = -1;
   uint32_t remindAt_ = 0;
+
+  char link_[QR_BYTES + 1] = {}, message_[MESSAGE_LETTERS * 2 + 1] = {};
+  bool rekey_ = false, mail_ = false;  // mail_: mensaje por salir
+  int messageKey_ = -1;
 
   enum class Greet : uint8_t { NADA, HOLA, NACE, NOMBRE };
   void greet(Greet g, uint32_t ms) { greet_ = g, greetUntil_ = (now_ + ms) | 1; }

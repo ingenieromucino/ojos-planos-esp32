@@ -4,6 +4,7 @@
 
 #include "bateria.h"
 #include "board.h"
+#include "celular.h"
 #include "nombre.h"
 #include "red.h"
 #include "sensor.h"
@@ -104,6 +105,7 @@ void loop() {
     nextBattery = start + 2000;
     app.setBattery(bateria::millivolts());
   }
+  celular::step(app, start);
   app.button(digitalRead(PIN_BOOT) == LOW, start);
   static float gx = 0, gy = 0, gz = 0;
   if (sensor::read(gx, gy, gz)) app.motion(gx, gy, gz, start);

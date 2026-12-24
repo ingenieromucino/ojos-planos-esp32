@@ -41,6 +41,17 @@ API void pila(int mv) { app.setBattery(0), app.setBattery(mv); }
 API void pilaSigue(int mv) { app.setBattery(mv); }
 API int porcentaje() { return app.battery(); }
 API int pilaBaja() { return app.batteryLow(); }
+static char text[256];
+API char* texto() { return text; }
+API void enlace() { app.setLink(text); }
+API void mensaje() { app.message(text); }
+API int limpiar(int letters) {
+  static char out[512];
+  const int n = cleanText(text, out, letters);
+  for (int i = 0; i <= n && i < 255; i++) text[i] = out[i];
+  return n;
+}
+API int otraClave() { return app.takeRekey(); }
 API int volteado() { return app.flipped(); }
 API int pantalla() { return app.screen(); }
 API int emocion() { return app.emotion(); }

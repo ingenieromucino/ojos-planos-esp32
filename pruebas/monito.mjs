@@ -1,4 +1,5 @@
 // Prueba la logica y el dibujo usando el mismo WebAssembly del simulador.
+import { createHash } from "node:crypto";
 import assert from "node:assert";
 import { readFileSync } from "node:fs";
 const bytes = readFileSync("web/monito.wasm");
@@ -19,7 +20,7 @@ assert.equal(e.pantalla(), 2);
 run(150, 1); run(100);
 assert.equal(e.pantalla(), 3);
 run(150, 1); run(100);
-for (const want of [4, 5, 6, 7, 8]) { assert.equal(e.pantalla(), want); run(150, 1); run(100); }
+for (const want of [4, 5, 6, 7, 8, 9]) { assert.equal(e.pantalla(), want); run(150, 1); run(100); }
 assert.equal(e.pantalla(), 0);
 run(16, 1); run(200);
 assert.equal(e.pantalla(), 0);
@@ -221,7 +222,7 @@ console.log("ok   de noche la emocion elegida dura 30 s y vuelve el sueño");
   go(1000); assert.equal(m.emocion(), 4); go(2000); assert.equal(m.emocion(), 2);
   go(1500); assert.equal(m.emocion(), 0); assert.equal(m.saludando(), 1); go(8000); assert.equal(m.saludando(), 0);
   m.nombrar(0); go(100); assert.equal(m.emocion(), 0); assert.equal(m.saludando(), 1); go(5000); assert.equal(m.saludando(), 0);
-  m.ponerPantalla(8); go(100, 1); go(100); assert.equal(m.pantalla(), 0); assert.equal(m.saludando(), 1);
+  m.ponerPantalla(9); go(100, 1); go(100); assert.equal(m.pantalla(), 0); assert.equal(m.saludando(), 1);
   for (let d = 0; d < 50; d++) { t += 86400000; go(100); assert.equal(m.saludando(), 0, `letrero pegado el dia ${d}`); }
   console.log("ok   nombre: nace, saluda y no acepta datos dañados");
 }
@@ -243,6 +244,30 @@ console.log("ok   de noche la emocion elegida dura 30 s y vuelve el sueño");
   const [n, go2] = await make2(); go2(100, down); assert.equal(n.volteado(), 1); assert.equal(n.emocion(), 0);  // encendida asi
   go2(3000, down); go2(1500, () => [0, 0, 1]); assert.equal(n.emocion(), 4);  // boca abajo sigue funcionando
   console.log("ok   de cabeza se endereza; acostada o de lado no cambia");
+}
+
+// Celular: codigo QR y mensajes
+{
+  const m = await make(); m.iniciar(3), m.reloj(1, 12, 0, 4, 5, 5);
+  let t = 1000, p = 0;
+  const go = (ms, down = 0, step = 16) => { for (const end = t + ms; t < end; t += step) { m.boton(down, t); p = m.cuadro(t); } };
+  const put = (s) => { const b = new Uint8Array(m.memory.buffer, m.texto(), 256); b.fill(0); b.set(new TextEncoder().encode(s)); };
+  const text = (n) => { m.limpiar(n); const b = new Uint8Array(m.memory.buffer, m.texto(), 256); return new TextDecoder().decode(b.subarray(0, b.indexOf(0))); };
+  for (const [a, n, b] of [["  hola\n\t mundo ", 60, "hola mundo"], ["🌮 ñ €uro", 60, "ñ uro"], ["áéíóú", 3, "áéí"], ["🌮", 9, ""], ["ab cd", 3, "ab"]]) { put(a); assert.equal(text(n), b); }
+  m.ponerPantalla(9); go(1100, 1); go(100); assert.equal(m.otraClave(), 0);  // sin WiFi no hay clave que cambiar
+  put("http://192.168.1.50/#abcdefghjkmn"); m.enlace(); go(50);
+  // El dibujo se comparo una vez, cuadro por cuadro, con la libreria qrcode de Python y con el lector de OpenCV
+  const px = new Uint8Array(m.memory.buffer, p, 320 * 240 * 4); let code = "";
+  for (let y = 0; y < 29; y++) for (let x = 0; x < 29; x++) code += px[((36 + y * 6) * 320 + 36 + x * 6) * 4] < 50 ? 1 : 0;
+  assert.equal(createHash("sha256").update(code).digest("hex").slice(0, 16), "390e6dea304ec6a8");
+  go(1100, 1); go(100); assert.equal(m.otraClave(), 1); assert.equal(m.otraClave(), 0);
+  go(100000, 0, 100); assert.equal(m.pantalla(), 9); go(30000, 0, 100); assert.equal(m.pantalla(), 0);
+  put("Ya vengo"); m.mensaje(); go(100); assert.equal(m.avisando(), 1); go(280000, 0, 100); assert.equal(m.avisando(), 1); go(30000, 0, 100); assert.equal(m.avisando(), 0);
+  m.ponerPantalla(6); go(1100, 1); go(100); put("Espera"); m.mensaje(); go(5000); assert.equal(m.avisando(), 0);  // no estorba al configurar
+  m.ponerPantalla(1); go(100); assert.equal(m.avisando(), 1); go(100, 1); go(100); assert.equal(m.avisando(), 0); assert.equal(m.pantalla(), 1);
+  put("🌮"); m.mensaje(); go(100); assert.equal(m.avisando(), 0);
+  m.reloj(1, 23, 30, 4, 5, 5); put("Noche"); m.mensaje(); go(100); assert.equal(m.avisando(), 1); assert.equal(m.brillo(), 20);
+  console.log("ok   celular: codigo QR, y mensajes que caben, esperan y no alumbran de noche");
 }
 
 // Dibujar solo lo que cambia debe dar lo mismo que redibujar todo (sin rastros)

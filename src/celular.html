@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#35b5a4">
+<title>Monito</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--tinta:#231b33;--papel:#fff7e6;--piel:#35b5a4;color-scheme:light}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--papel);color:var(--tinta);font:500 1.0625rem/1.45 ui-rounded,system-ui,sans-serif}
+header{background:var(--piel);padding:1.5rem 1.25rem}
+header>*,main{max-width:34rem;margin:0 auto}
+h1{font-size:2rem;line-height:1.1}
+h2{font-size:1.25rem;margin:0 0 .75rem}
+main{padding:0 1.25rem 5rem}
+section{padding:1.5rem 0;border-bottom:2px solid #231b3326}
+section:last-child{border:0}
+p{margin:.4rem 0 0}
+label{display:grid;gap:.35rem;margin-top:.9rem;font-weight:600}
+textarea,input,select,button{font:inherit;color:inherit;min-height:3rem;border:2px solid var(--tinta);border-radius:.9rem;background:#fff;padding:.6rem .9rem;width:100%}
+textarea{resize:none;display:block}
+button{width:auto;border-radius:9rem;background:none;font-weight:600;touch-action:manipulation}
+button:active,button.fuerte{background:var(--tinta);color:var(--papel)}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--tinta);outline-offset:3px}
+.fila{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.fila p{margin:0;flex:1}
+.fecha{display:grid;grid-template-columns:1fr 6rem;gap:.5rem}
+fieldset{border:0;padding:0;margin:.9rem 0 0}
+legend{padding:0;margin-bottom:.35rem;font-weight:600}
+#aviso{position:fixed;left:1rem;right:1rem;bottom:1rem;max-width:32rem;margin:0 auto;background:var(--tinta);color:var(--papel);border-radius:1rem;padding:.8rem 1rem;text-align:center}
+</style>
+<header><h1 id="titulo">Monito</h1><p id="estado" role="status">Buscando al monito…</p></header>
+<main hidden>
+<section><h2>Mándale un mensaje</h2>
+<form id="carta"><textarea id="mensaje" rows="3" maxlength="60" aria-label="Mensaje" placeholder="Ya voy para la casa" required></textarea>
+<div class="fila" style="margin-top:.6rem"><p id="cuantas">Quedan 60 letras</p><button class="fuerte">Mandar</button></div></form>
+<p>Se queda 5 minutos en la pantalla o hasta que toquen BOOT. No muestra emojis.</p></section>
+<section><h2>¿Cómo se siente?</h2><div class="fila" id="emocion"></div></section>
+<section><h2>Pantalla</h2><div class="fila" id="pantalla"></div></section>
+<section><h2>Concentración</h2><div class="fila"><p id="reloj"></p><button id="concentrar"></button></div></section>
+<section><h2>Ajustes</h2>
+<label>Recordar agua, estirarse y descansar la vista<select id="recordar"></select></label>
+<label>Disfraz<select id="disfraz"></select></label>
+<label>Color de ojos<select id="ojos"></select></label>
+<fieldset id="cumple"><legend>Cumpleaños</legend></fieldset>
+<fieldset id="cuenta"><legend>Cuenta regresiva para el</legend></fieldset>
+<form id="bautizo"><label>Nombre<input id="nombre" maxlength="12" autocomplete="off" spellcheck="false"></label>
+<button style="margin-top:.6rem">Guardar nombre</button></form></section>
+</main>
+<p id="aviso" role="status" hidden></p>
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const MESES = ["Sin fecha", "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+const DIAS = [0, 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+const PEGADO = "Escanea otra vez el código QR: en el monito, toca BOOT hasta llegar a Celular.";
+let clave = location.hash.slice(1), e = null, tic = 0, quita = 0;
+try { clave ||= localStorage.clave || ""; } catch {}
+
+function avisar(texto) {
+  $("#aviso").textContent = texto, $("#aviso").hidden = false;
+  clearTimeout(quita), quita = setTimeout(() => $("#aviso").hidden = true, 4000);
+}
+async function pedir(orden) {
+  const corte = new AbortController(), reloj = setTimeout(() => corte.abort(), 8000);
+  try {
+    const r = await fetch("/api", { method: orden ? "POST" : "GET", headers: { "X-Clave": clave }, body: orden && JSON.stringify(orden), signal: corte.signal });
+    if (r.status === 403) throw new Error(PEGADO);
+    if (!r.ok) throw new Error("El monito está ocupado. Intenta otra vez.");
+    return await r.json();
+  } catch (x) {
+    throw x instanceof TypeError || x.name === "AbortError" ? new Error("No encuentro al monito. Revisa que esté prendido y que tu celular use el mismo WiFi.") : x;
+  } finally { clearTimeout(reloj); }
+}
+async function cargar() {
+  if (!/^[a-z2-9]{12}$/.test(clave)) return void ($("#estado").textContent = PEGADO);
+  try {
+    pintar(await pedir()); $("main").hidden = false;
+    try { localStorage.clave = clave; } catch {}
+  }
+  catch (x) { $("#estado").textContent = x.message; $("main").hidden = true; }
+}
+let turno = Promise.resolve();  // una orden a la vez, en el orden en que se tocaron
+function mandar(orden, listo) {
+  return turno = turno.then(async () => {
+    try { pintar(await pedir(orden)); avisar(listo); return true; }
+    catch (x) { if (e) pintar(e); avisar(x.message); return false; }
+  });
+}
+function pintar(nuevo) {
+  e = nuevo;
+  document.title = $("#titulo").textContent = e.nombre || "Monito";
+  $("#estado").textContent = e.pila < 0 ? "Conectado" : `Conectado. Pila: ${e.pila}%`;
+  for (const id of ["recordar", "disfraz", "ojos"]) $("#" + id).value = e[id];
+  if (document.activeElement !== $("#nombre")) $("#nombre").value = e.nombre;
+  for (const id of ["cumple", "cuenta"]) fechas(id, ...e[id]);
+  const fin = Date.now() + e.faltan * 1000;
+  $("#concentrar").textContent = e.fase ? "Detener" : "Empezar";
+  clearInterval(tic);
+  const contar = () => {
+    const s = Math.max(0, Math.round((fin - Date.now()) / 1000));
+    $("#reloj").textContent = !e.fase ? "25 minutos de trabajo y 5 de descanso." : `${e.fase === 1 ? "Trabajando" : "Descansando"}: faltan ${s / 60 | 0}:${String(s % 60).padStart(2, 0)}`;
+    if (e.fase && !s) clearInterval(tic), setTimeout(cargar, 1500);
+  };
+  contar();
+  if (e.fase) tic = setInterval(contar, 1000);
+}
+function opciones(donde, lista) { donde.replaceChildren(...lista.map(([v, t]) => new Option(t, v))); }
+function fechas(id, mes, dia) {
+  const [m, d] = $("#" + id).querySelectorAll("select");
+  opciones(d, Array.from({ length: DIAS[mes] }, (_, i) => [i + 1, i + 1]));
+  m.value = mes, d.value = Math.min(dia, DIAS[mes]) || 1, d.disabled = !mes;
+}
+function botones(id, lista, listo) {
+  lista.forEach(([valor, texto]) => {
+    const b = document.createElement("button");
+    b.type = "button", b.textContent = texto;
+    b.onclick = () => mandar({ [id]: valor }, listo);
+    $("#" + id).append(b);
+  });
+}
+botones("emocion", [[0, "Normal"], [1, "Feliz"], [2, "Sorprendido"], [3, "Enojado"], [4, "Con sueño"]], "Listo, míralo");
+botones("pantalla", [[0, "Monito"], [1, "Tablero"], [7, "Cuenta regresiva"], [8, "Pila"]], "Pantalla cambiada");
+opciones($("#recordar"), [[0, "Apagado"], [30, "Cada 30 minutos"], [60, "Cada hora"], [90, "Cada hora y media"]]);
+opciones($("#disfraz"), [[0, "Según la fecha"], [1, "Sin disfraz"], [2, "Navidad"], [3, "Año Nuevo"], [4, "14 de febrero"], [5, "Fiestas patrias"], [6, "Día de Muertos"], [7, "Cumpleaños"]]);
+opciones($("#ojos"), ["Negros", "Cafés", "Miel", "Verdes", "Azules", "Morados", "Rosas"].map((t, i) => [i, t]));
+for (const id of ["recordar", "disfraz", "ojos"]) $("#" + id).onchange = (x) => mandar({ [id]: +x.target.value }, "Guardado");
+for (const id of ["cumple", "cuenta"]) {
+  const caja = document.createElement("div"), m = document.createElement("select"), d = document.createElement("select");
+  caja.className = "fecha", m.ariaLabel = "Mes", d.ariaLabel = "Día";
+  opciones(m, MESES.map((t, i) => [i, t]));
+  m.onchange = () => { fechas(id, +m.value, +d.value || 1); mandar({ [id]: [+m.value, m.value > 0 ? +d.value : 0] }, "Fecha guardada"); };
+  d.onchange = () => mandar({ [id]: [+m.value, +d.value] }, "Fecha guardada");
+  caja.append(m, d), $("#" + id).append(caja);
+}
+const letras = () => { $("#cuantas").textContent = `Quedan ${60 - $("#mensaje").value.length} letras`; };
+$("#mensaje").oninput = letras;
+$("#carta").onsubmit = async (x) => {
+  x.preventDefault();
+  if (!/[!-~\u00a1-\u00ff]/.test($("#mensaje").value)) return avisar("Escribe algo con letras. No muestra emojis.");
+  if (await mandar({ mensaje: $("#mensaje").value }, "Mensaje enviado")) $("#mensaje").value = "", letras();
+};
+$("#concentrar").onclick = () => mandar({ concentrar: !e.fase }, e.fase ? "Detenido" : "¡A trabajar!");
+$("#bautizo").onsubmit = (x) => { x.preventDefault(); $("#nombre").blur(); mandar({ nombre: $("#nombre").value }, "Nombre guardado"); };
+document.addEventListener("visibilitychange", () => { if (!document.hidden) cargar(); });
+addEventListener("hashchange", () => location.reload());
+cargar();
+</script>
+</html>

@@ -17,6 +17,9 @@ async function iniciar() {
   m.iniciar(crypto.getRandomValues(new Uint32Array(1))[0]);
   m.wifi(2);
   m.disfraz(0);  // en la pagina empieza normal; el disfraz se elige en la lista
+  // Codigo de ejemplo: el de la placa abre su propia pagina
+  new TextEncoder().encodeInto("https://ingenieromucino.github.io/ojos-planos-esp32/", new Uint8Array(m.memory.buffer, m.texto(), 256));
+  m.enlace();
   m.clima(1, 24, 28, 12, 10, 2, 1);
   m.clima2(26, 11, 40, 3);
   let notaClima = "Clima de ejemplo.";

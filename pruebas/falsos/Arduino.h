@@ -46,6 +46,7 @@ using portMUX_TYPE = int;
 #define portENTER_CRITICAL(m) (void)(m)
 #define portEXIT_CRITICAL(m) (void)(m)
 #define pdMS_TO_TICKS(x) (x)
+uint32_t esp_random();
 inline void vTaskDelay(uint32_t ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
 inline void xTaskCreatePinnedToCore(void (*f)(void*), const char*, int, void* a, int, void*, int) {
   std::thread(f, a).detach();
