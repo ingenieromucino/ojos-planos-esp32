@@ -89,7 +89,7 @@ class App {
   void setEmotion(Emotion e);
   // Cada cuantos minutos recuerda tomar agua, estirarse y descansar la vista; 0 = apagado
   int reminders() const { return set_.reminders; }
-  void setReminders(int minutes) { set_.reminders = minutes, remindAt_ = now_ + minutes * 60000u; }
+  void setReminders(int minutes) { set_.reminders = minutes, remindAt_ = now_ + minutes * 60000u, due_ = false; }
   const Settings& settings() const { return set_; }
   void setSettings(const Settings& s);
   int eyeColor() const { return set_.eyes; }
@@ -118,6 +118,8 @@ class App {
   Rect drawReminders();
   void shortPress();
   void longPress();
+  // Eligiendo algo: aqui no se interrumpe con avisos
+  bool configuring() const { return edit_ || (screen_ >= RECORDATORIOS && screen_ <= CUMPLE); }
   Date& slot() { return screen_ == CUMPLE ? set_.birthday : set_.event; }
   Rect drawDate();
   Rect drawBattery();
@@ -163,7 +165,8 @@ class App {
   Phase phase_ = Phase::LISTO;
   uint32_t phaseEnd_ = 0, phaseLength_ = 1, alertUntil_ = 0;
   int done_ = 0;
-  bool alerting_ = false;
+  bool alerting_ = false, ring_ = false;  // ring_: aviso del pomodoro por salir
+  bool due_ = false;                      // recordatorio por salir
   Screen shown_ = CARA;
   int pomodoroKey_ = -1;
   Screen alertScreen_ = POMODORO;

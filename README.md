@@ -20,7 +20,7 @@ Se prueba y se instala desde el navegador: **https://ingenieromucino.github.io/o
 Concentración (técnica pomodoro): 25 minutos de trabajo y 5 de descanso (15 cada cuatro). Avisa con la pantalla y sigue corriendo
 aunque cambies de pantalla. 
 Recordatorios: agua, estirarse y descansar la vista, por turnos, cada 30, 60 o 90 minutos. Vienen apagados y la
-elección se guarda en la placa. Esperan si estás en los 25 minutos de trabajo, si es de noche o si está boca abajo.
+elección se guarda en la placa. Solo salen sobre el monito y se quedan hasta tocar BOOT (máximo 2 minutos). Esperan si estás en los 25 minutos de trabajo, si es de noche o si está boca abajo.
 
 El tablero alterna el clima de hoy, el de mañana y un aviso de paraguas si hay
 50% o más de probabilidad de lluvia. 

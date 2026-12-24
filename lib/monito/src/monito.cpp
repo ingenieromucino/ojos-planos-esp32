@@ -138,6 +138,7 @@ void App::longPress() {
     case POMODORO:
       if (phase_ == Phase::LISTO) startPhase(Phase::TRABAJO, 25);
       else phase_ = Phase::LISTO;
+      ring_ = false;
       break;
     case RECORDATORIOS: {
       const int every = set_.reminders;
@@ -230,6 +231,7 @@ Rect App::frame(uint32_t ms) {
   const float dt = lastFrame_ ? clampv(float(ms - lastFrame_) / 1000.0f, 0.0f, 0.05f) : 0;
   lastFrame_ = ms;
   now_ = ms;
+  if (!greeting()) greetUntil_ = 0;  // si no, reviviria cuando el reloj de 32 bits da la vuelta
   if (awake_ && int32_t(ms - awakeUntil_) >= 0) awake_ = false;
   sleeping_ = night() && !awake_;
   if (reacting_ && int32_t(ms - reactUntil_) >= 0) {
@@ -849,14 +851,19 @@ void App::stepPomodoro() {
     alerting_ = false;
     if (!reacting_) react(alertScreen_ == RECORDATORIOS || phase_ == Phase::DESCANSO ? FELIZ : SORPRENDIDO, 4000);
   }
-  if (phase_ == Phase::LISTO || int32_t(now_ - phaseEnd_) < 0) return;
-  if (phase_ == Phase::TRABAJO) {
-    done_++;
-    startPhase(Phase::DESCANSO, done_ % 4 ? 5 : 15);
-  } else {
-    phase_ = Phase::LISTO;  // el siguiente lo empieza la persona
+  if (phase_ != Phase::LISTO && int32_t(now_ - phaseEnd_) >= 0) {
+    if (phase_ == Phase::TRABAJO) {
+      done_++;
+      startPhase(Phase::DESCANSO, done_ % 4 ? 5 : 15);
+    } else {
+      phase_ = Phase::LISTO;  // el siguiente lo empieza la persona
+    }
+    ring_ = true;
   }
-  alert(POMODORO, 10000);
+  if (ring_ && !configuring()) {
+    ring_ = false;
+    alert(POMODORO, 10000);
+  }
 }
 
 Rect App::drawPomodoro() {
@@ -903,13 +910,19 @@ Rect App::drawPomodoro() {
 static const char* const REMIND_TITLE[] = {"Toma agua", "Estírate", "Descansa la vista"};
 static const char* const REMIND_HINT[] = {"Un vasito y sigues", "Párate y mueve los brazos", "Mira algo lejos 20 segundos"};
 
+static constexpr uint32_t REMIND_MS = 120000;
+
 void App::stepReminders() {
-  if (!set_.reminders || int32_t(now_ - remindAt_) < 0) return;
+  if (set_.reminders && int32_t(now_ - remindAt_) >= 0) due_ = true;
+  if (!due_) return;
+  // Solo sale sobre el monito, y no justo cuando la persona esta usando BOOT
+  if (screen_ != CARA || pressed_ || now_ - touchedAt_ < 5000 || greeting()) return;
   // No interrumpe el trabajo del pomodoro, el sueno ni otro aviso: espera a que terminen
   if (alerting_ || reacting_ || phase_ == Phase::TRABAJO || night() || faceDown_) return;
   kind_ = (kind_ + 1) % 3;
+  due_ = false;
   remindAt_ = now_ + set_.reminders * 60000u;
-  alert(RECORDATORIOS, 12000);
+  alert(RECORDATORIOS, REMIND_MS);  // se queda hasta que toquen BOOT, maximo 2 minutos
 }
 
 void App::drawReminderIcon(int kind, float cx, float cy, Color ink) {
@@ -947,7 +960,8 @@ void App::drawReminderIcon(int kind, float cx, float cy, Color ink) {
 }
 
 Rect App::drawReminders() {
-  const bool flash = alerting_ && (alertUntil_ - now_) / 500 % 2;
+  const uint32_t rest = alertUntil_ - now_;
+  const bool flash = alerting_ && rest > REMIND_MS - 12000 && rest / 500 % 2;  // luego se queda fijo
   const int32_t wait = remindAt_ - now_;
   const int left = set_.reminders && wait > 0 ? (wait + 59999) / 60000 : 0;
   const int key = left * 1000 + set_.reminders * 8 + kind_ * 2 + (flash ? 1 : 0) + alerting_ * 1000000;
@@ -965,7 +979,7 @@ Rect App::drawReminders() {
     drawReminderIcon(kind_, 160, 84, ink);
     center(kFontTexto, 170, REMIND_TITLE[kind_]);
     center(kFontChica, 196, REMIND_HINT[kind_], 0.9f);
-    center(kFontChica, 226, "Toca BOOT para seguir", 0.7f);
+    center(kFontChica, 226, "Toca BOOT cuando lo hagas", 0.8f);
     return canvas.touched;
   }
   center(kFontTexto, 40, "Recordatorios");
