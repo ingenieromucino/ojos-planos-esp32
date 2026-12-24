@@ -35,7 +35,7 @@ m = json.loads((site / "manifest.json").read_text())
 part = m["builds"][0]["parts"][0]
 check(m["builds"][0]["chipFamily"] == "ESP32-S3" and part["offset"] == 0, "manifest ESP32-S3 en 0x0")
 check((site / part["path"].split("?")[0]).is_file(), "el manifest apunta a un archivo que existe")
-for name in ("index.html", "simulador.js", "monito.wasm"):
+for name in ("index.html", "simulador.js", "wifi.js", "monito.wasm"):
     check((site / name).is_file(), f"incluye {name}")
 check((site / "esp-web-tools/install-button.js").is_file(), "ESP Web Tools incluido")
 sys.exit(bool(errors))

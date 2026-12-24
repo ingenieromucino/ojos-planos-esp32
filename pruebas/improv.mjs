@@ -50,4 +50,26 @@ await c.initialize(3000);
 assert.equal(c.state, 4);
 console.log("ok   al reiniciar se conecta solo con el WiFi guardado");
 proc.kill();
+
+// Lo mismo con la seccion de WiFi de la pagina (web/wifi.js)
+const { Placa } = await import("../web/wifi.js");
+const nvs2 = mkdtempSync(tmpdir() + "/nvs-");
+const p2 = spawn(process.argv[2], { env: { ...process.env, NVS: nvs2, CLIMA: "pruebas/clima.json" } });
+p2.stderr.resume();
+const placa = new Placa({ readable: Readable.toWeb(p2.stdout), writable: Writable.toWeb(p2.stdin) });
+assert.equal(await placa.saludar(), 2);
+assert.deepEqual(await placa.redes(), [{ nombre: "Casa", senal: -40, clave: true }, { nombre: "Cafetería ñ", senal: -50, clave: false }]);  // mejor señal primero
+await assert.rejects(placa.conectar("Casa", "equivocada"), /rechazo/);
+assert.throws(() => readFileSync(nvs2 + "/pass"));
+await placa.conectar("Casa", "secreta123");
+assert.equal(readFileSync(nvs2 + "/pass", "utf8"), "secreta123");
+assert.equal((await placa.redes()).length, 2);
+placa.bytes = [];
+let oido = null;
+placa.oir = (...x) => (oido = x);
+placa.bytes.push(...new TextEncoder().encode("Vivo: 60 IMPR cuadros\nI"), 73, 77, 80, 82, 79, 86, 1, 1, 1, 4, (73 + 77 + 80 + 82 + 79 + 86 + 7) & 255);
+placa.separar();
+assert.deepEqual(oido, ["estado", 4]);
+p2.kill();
+console.log("ok   la seccion de WiFi de la pagina: redes, clave incorrecta y correcta");
 process.exit(0);

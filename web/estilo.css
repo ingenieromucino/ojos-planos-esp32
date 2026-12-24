@@ -58,6 +58,15 @@ main section { display: grid; gap: 1.1rem; min-width: 0; }
 .pasos > li { counter-increment: p; display: grid; gap: .6rem; padding-left: 3.6rem; position: relative; justify-items: start; }
 .pasos > li::before { content: counter(p); position: absolute; left: 0; top: -.35rem; width: 2.5rem; height: 2.5rem; border-radius: 50%;
   background: var(--piel); display: grid; place-items: center; font-weight: 600; font-size: 1.2rem; }
+.acciones { display: flex; flex-wrap: wrap; gap: .8rem; }
+.boton.claro { background: transparent; color: var(--tinta); box-shadow: inset 0 0 0 2px var(--tinta); }
+.boton.claro:hover { background: #ffffff40; }
+.boton:disabled { opacity: .45; cursor: default; }
+.aviso.bien { background: #a9e5cf; }
+.wifi { display: grid; gap: 1rem; justify-items: start; }
+#wifi > .boton { justify-self: start; }
+[hidden] { display: none !important; }
+.nombre select { font: inherit; font-size: 1.1rem; color: var(--tinta); background: #fff; border: 2px solid var(--tinta); border-radius: 14px; padding: .6rem 1rem; width: min(22rem, 100%); box-sizing: border-box; }
 .nombre { display: grid; gap: .35rem; font-weight: 600; }
 .nombre input { font: inherit; font-size: 1.3rem; color: var(--tinta); background: #fff; border: 2px solid var(--tinta); border-radius: 14px; padding: .55rem 1rem; width: min(17rem, 100%); box-sizing: border-box; }
 details { border-top: 2px solid var(--linea); padding: .4rem 0; }

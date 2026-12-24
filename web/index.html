@@ -11,13 +11,14 @@
 <link rel="stylesheet" href="estilo.css">
 <script type="module" src="simulador.js"></script>
 <script type="module" src="instalar.js"></script>
+<script type="module" src="wifi.js"></script>
 </head>
 <body>
 <header class="hero" id="hero">
   <div class="intro">
     <h1>Un monito que te acompaña en el escritorio</h1>
     <p>Mira, parpadea y cambia de humor. Se marea si lo sacudes. También te da la hora, el clima de Zapopan y te ayuda a concentrarte.</p>
-    <a class="boton" href="#instalar">Instalar en mi placa</a>
+    <p class="acciones"><a class="boton" href="#instalar">Instalar en mi placa</a> <a class="boton claro" href="#wifi">Conectar al WiFi</a></p>
   </div>
 
   <section class="simulador" aria-labelledby="sim-titulo">
@@ -106,10 +107,34 @@
         </esp-web-install-button>
         <p class="nota" id="version"></p>
       </li>
-      <li><h3>Dale tu WiFi</h3><p>Al terminar aparece <b lang="en">Configure Wi‑Fi</b> (si no, elige <b lang="en">Connect to Wi‑Fi</b> en el menú). Elige tu red, escribe la clave y presiona <b lang="en">Connect</b>. Tiene que ser una red de 2.4 GHz.</p></li>
+      <li><h3>Ponle WiFi</h3><p>Cierra la ventana del instalador y sigue en <a href="#wifi">Conéctalo al WiFi</a>, aquí abajo.</p></li>
     </ol>
-    <p>La clave va por el cable directo a la placa y se guarda ahí. No pasa por internet ni queda en esta página. Sin WiFi el monito funciona igual; solo faltan la hora y el clima.</p>
-    <p>¿Cambiaste de red? Conecta la placa, presiona Instalar y elige <b lang="en">Change Wi‑Fi</b>. No hace falta reinstalar.</p>
+  </section>
+
+  <section id="wifi" aria-labelledby="wifi-titulo">
+    <h2 id="wifi-titulo">Conéctalo al WiFi</h2>
+    <p>Para que tenga la hora y el clima. También sirve para cambiarlo de red, sin reinstalar nada. Conecta la placa a la computadora y presiona el botón.</p>
+    <button id="wifi-buscar" class="boton grande" type="button">Elegir mi placa</button>
+    <p id="wifi-estado" class="aviso" role="status" hidden></p>
+    <form id="wifi-forma" class="wifi" hidden>
+      <label class="nombre">Red WiFi <select id="wifi-red"></select></label>
+      <label class="nombre" id="wifi-otra-campo" hidden>Nombre de la red <input id="wifi-otra" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+      <div id="wifi-clave-campo" class="wifi">
+        <label class="nombre">Clave <input id="wifi-clave" type="password" maxlength="63" autocomplete="off"></label>
+        <label class="noche"><input id="wifi-ver" type="checkbox"> Ver la clave</label>
+      </div>
+      <button id="wifi-conectar" class="boton" type="submit">Conectar</button>
+    </form>
+    <p class="nota">La clave va por el cable directo a la placa y se guarda ahí. No pasa por internet ni queda en esta página.</p>
+    <details>
+      <summary>Usar el internet de mi celular</summary>
+      <ol>
+        <li>Prende la zona WiFi. En iPhone: Ajustes, Compartir Internet, y activa <b>Maximizar compatibilidad</b>. En Android: Zona WiFi, con la banda de <b>2.4 GHz</b>.</li>
+        <li>Deja esa pantalla abierta en el celular.</li>
+        <li>Presiona el botón de arriba y elige la red de tu celular.</li>
+      </ol>
+      <p>El monito recuerda una sola red: si le pones la del celular, olvida la de tu casa.</p>
+    </details>
   </section>
 
   <section id="ayuda" aria-labelledby="ayuda-titulo">
