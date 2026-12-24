@@ -1,13 +1,13 @@
-# Momito
+# Momo
 
-Momito es un compañerito de escritorio con ojos animados, hora, fecha y clima para la placa **Waveshare ESP32-S3-LCD-2**.
+Momo es un compañerito de escritorio con ojos animados, hora, fecha y clima para la placa **Waveshare ESP32-S3-LCD-2**.
 Se prueba y se instala desde el navegador: **https://ingenieromucino.github.io/ojos-planos-esp32/**
 
 ## Uso
 
 | Botón BOOT | Qué hace |
 |---|---|
-| Toque corto | Siguiente pantalla: Momito, tablero, concentración, recordatorios, ojos, disfraz, cumpleaños, cuenta regresiva, pila |
+| Toque corto | Siguiente pantalla: Momo, tablero, concentración, recordatorios, ojos, disfraz, cumpleaños, cuenta regresiva, pila |
 | 1 segundo | Siguiente emoción: normal, feliz, sorprendido, enojado, sueño. En concentración, empieza o detiene; en recordatorios, elige cada cuánto; en ojos y disfraz, cambia; en cumpleaños y cuenta regresiva, elige la fecha |
 
 | Movimiento | Qué hace |
@@ -20,19 +20,19 @@ Se prueba y se instala desde el navegador: **https://ingenieromucino.github.io/o
 Concentración (técnica pomodoro): 25 minutos de trabajo y 5 de descanso (15 cada cuatro). Avisa con la pantalla y sigue corriendo
 aunque cambies de pantalla. 
 Recordatorios: agua, estirarse y descansar la vista, por turnos, cada 30, 60 o 90 minutos. Vienen apagados y la
-elección se guarda en la placa. Solo salen sobre Momito y se quedan hasta tocar BOOT (máximo 2 minutos). Esperan si estás en los 25 minutos de trabajo, si es de noche o si está boca abajo.
+elección se guarda en la placa. Solo salen sobre Momo y se quedan hasta tocar BOOT (máximo 2 minutos). Esperan si estás en los 25 minutos de trabajo, si es de noche o si está boca abajo.
 
 El tablero alterna el clima de hoy, el de mañana y un aviso de paraguas si hay
 50% o más de probabilidad de lluvia. 
 
 Para elegir una fecha: mantén BOOT, cambia el mes con toques cortos, mantén para pasar al día y mantén para guardar.
 Después de diciembre está la opción de quitarla. Las fechas se guardan solo en la placa. Las pantallas de ajustes
-regresan solas a Momito a los 30 segundos.
+regresan solas a Momo a los 30 segundos.
 
-Con una pila LiPo de 3.7 V conectada, la pantalla de pila muestra cuánta queda (aproximado). Con 15% o menos Momito se ve
+Con una pila LiPo de 3.7 V conectada, la pantalla de pila muestra cuánta queda (aproximado). Con 15% o menos Momo se ve
 cansado, enseña el porcentaje y baja la luz. La placa no le avisa al programa si está cargando.
 
-El nombre se escribe en la página antes de instalar y Momito se presenta con él. Va por USB a un sector propio de
+El nombre se escribe en la página antes de instalar y Momo se presenta con él. Va por USB a un sector propio de
 la memoria (`web/nombre.js`, partición `nombre`); no pasa por el repositorio ni por internet.
 
 Se disfraza solo según la fecha: Navidad (1 de diciembre al 6 de enero), Año Nuevo (31 de diciembre y 1 de enero),
@@ -40,7 +40,7 @@ Se disfraza solo según la fecha: Navidad (1 de diciembre al 6 de enero), Año N
 También se puede fijar uno en la pantalla de disfraz.
 
 De 11 pm a 7 am baja el brillo y le da sueño. Si eliges otra emoción a esas horas, dura 30 segundos.
-Sin WiFi Momito funciona; faltan la hora y el clima.
+Sin WiFi Momo funciona; faltan la hora y el clima.
 
 ## WiFi y privacidad
 

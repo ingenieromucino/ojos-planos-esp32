@@ -40,7 +40,7 @@ void setup() {
   Serial.setRxBufferSize(1024);
   Serial.begin(115200);
   Serial.setTxTimeoutMs(50);  // sin computadora conectada no hay que esperar
-  Serial.printf("Momito %s, motivo de reinicio %d, PSRAM %u\n", FW_VERSION, int(esp_reset_reason()), ESP.getPsramSize());
+  Serial.printf("Momo %s, motivo de reinicio %d, PSRAM %u\n", FW_VERSION, int(esp_reset_reason()), ESP.getPsramSize());
 
   pinMode(PIN_BOOT, INPUT_PULLUP);
   pinMode(PIN_SD_CS, OUTPUT);  // microSD fuera del bus compartido
