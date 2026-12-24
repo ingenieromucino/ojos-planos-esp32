@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#35b5a4">
-<title>Monito</title>
+<title>Momo</title>
 <link rel="icon" href="data:,">
 <style>
 :root{--tinta:#231b33;--papel:#fff7e6;--piel:#35b5a4;color-scheme:light}
@@ -32,7 +32,7 @@ fieldset{border:0;padding:0;margin:.9rem 0 0}
 legend{padding:0;margin-bottom:.35rem;font-weight:600}
 #aviso{position:fixed;left:1rem;right:1rem;bottom:1rem;max-width:32rem;margin:0 auto;background:var(--tinta);color:var(--papel);border-radius:1rem;padding:.8rem 1rem;text-align:center}
 </style>
-<header><h1 id="titulo">Monito</h1><p id="estado" role="status">Buscando al monito…</p></header>
+<header><h1 id="titulo">Momo</h1><p id="estado" role="status">Buscando a Momo…</p></header>
 <main hidden>
 <section><h2>Mándale un mensaje</h2>
 <form id="carta"><textarea id="mensaje" rows="3" maxlength="60" aria-label="Mensaje" placeholder="Ya voy para la casa" required></textarea>
@@ -56,7 +56,7 @@ legend{padding:0;margin-bottom:.35rem;font-weight:600}
 const $ = (s) => document.querySelector(s);
 const MESES = ["Sin fecha", "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 const DIAS = [0, 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-const PEGADO = "Escanea otra vez el código QR: en el monito, toca BOOT hasta llegar a Celular.";
+const PEGADO = "Escanea otra vez el código QR: en Momo, toca BOOT hasta llegar a Celular.";
 let clave = location.hash.slice(1), e = null, tic = 0, quita = 0;
 try { clave ||= localStorage.clave || ""; } catch {}
 
@@ -69,10 +69,10 @@ async function pedir(orden) {
   try {
     const r = await fetch("/api", { method: orden ? "POST" : "GET", headers: { "X-Clave": clave }, body: orden && JSON.stringify(orden), signal: corte.signal });
     if (r.status === 403) throw new Error(PEGADO);
-    if (!r.ok) throw new Error("El monito está ocupado. Intenta otra vez.");
+    if (!r.ok) throw new Error("Momo está ocupado. Intenta otra vez.");
     return await r.json();
   } catch (x) {
-    throw x instanceof TypeError || x.name === "AbortError" ? new Error("No encuentro al monito. Revisa que esté prendido y que tu celular use el mismo WiFi.") : x;
+    throw x instanceof TypeError || x.name === "AbortError" ? new Error("No encuentro a Momo. Revisa que esté prendido y que tu celular use el mismo WiFi.") : x;
   } finally { clearTimeout(reloj); }
 }
 async function cargar() {
@@ -92,7 +92,7 @@ function mandar(orden, listo) {
 }
 function pintar(nuevo) {
   e = nuevo;
-  document.title = $("#titulo").textContent = e.nombre || "Monito";
+  document.title = $("#titulo").textContent = e.nombre || "Momo";
   $("#estado").textContent = e.pila < 0 ? "Conectado" : `Conectado. Pila: ${e.pila}%`;
   for (const id of ["recordar", "disfraz", "ojos"]) $("#" + id).value = e[id];
   if (document.activeElement !== $("#nombre")) $("#nombre").value = e.nombre;
@@ -123,7 +123,7 @@ function botones(id, lista, listo) {
   });
 }
 botones("emocion", [[0, "Normal"], [1, "Feliz"], [2, "Sorprendido"], [3, "Enojado"], [4, "Con sueño"]], "Listo, míralo");
-botones("pantalla", [[0, "Monito"], [1, "Tablero"], [7, "Cuenta regresiva"], [8, "Pila"]], "Pantalla cambiada");
+botones("pantalla", [[0, "Momo"], [1, "Tablero"], [7, "Cuenta regresiva"], [8, "Pila"]], "Pantalla cambiada");
 opciones($("#recordar"), [[0, "Apagado"], [30, "Cada 30 minutos"], [60, "Cada hora"], [90, "Cada hora y media"]]);
 opciones($("#disfraz"), [[0, "Según la fecha"], [1, "Sin disfraz"], [2, "Navidad"], [3, "Año Nuevo"], [4, "14 de febrero"], [5, "Fiestas patrias"], [6, "Día de Muertos"], [7, "Cumpleaños"]]);
 opciones($("#ojos"), ["Negros", "Cafés", "Miel", "Verdes", "Azules", "Morados", "Rosas"].map((t, i) => [i, t]));

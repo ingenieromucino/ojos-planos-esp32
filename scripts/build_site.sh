@@ -35,7 +35,7 @@ VERSION="$VERSION" python3 - <<'P'
 import json, os
 v = os.environ["VERSION"]
 json.dump({
-    "name": "Monito",
+    "name": "Momo",
     "version": v,
     "new_install_prompt_erase": True,
     "new_install_improv_wait_time": 15,

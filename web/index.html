@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Monito de escritorio · instálalo desde el navegador</title>
-<meta name="description" content="Un monito con ojos animados, hora y clima para la placa Waveshare ESP32-S3-LCD-2. Pruébalo aquí e instálalo por USB.">
+<title>Momo · instálalo desde el navegador</title>
+<meta name="description" content="Momo: un compañerito de escritorio con ojos animados, hora y clima para la placa Waveshare ESP32-S3-LCD-2. Pruébalo aquí e instálalo por USB.">
 <meta name="theme-color" content="#35B5A4">
 <link rel="icon" href="icono.svg" type="image/svg+xml">
 <link rel="preload" href="fuentes/fredoka-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -16,7 +16,7 @@
 <body>
 <header class="hero" id="hero">
   <div class="intro">
-    <h1>Un monito que te acompaña en el escritorio</h1>
+    <h1>Momo, tu compañerito de escritorio</h1>
     <p>Mira, parpadea y cambia de humor. Se marea si lo sacudes. También te da la hora, el clima de Zapopan y te ayuda a concentrarte.</p>
     <p class="acciones"><a class="boton" href="#instalar">Instalar en mi placa</a> <a class="boton claro" href="#wifi">Conectar al WiFi</a></p>
   </div>
@@ -24,7 +24,7 @@
   <section class="simulador" aria-labelledby="sim-titulo">
     <h2 id="sim-titulo" class="oculto">Simulador</h2>
     <div class="placa">
-      <canvas id="pantalla" width="320" height="240" role="img" aria-label="Pantalla simulada del monito"></canvas>
+      <canvas id="pantalla" width="320" height="240" role="img" aria-label="Pantalla simulada de Momo"></canvas>
       <p id="sin-simulador" hidden>No se pudo cargar el simulador. La instalación funciona igual.</p>
     </div>
     <div class="mandos">
@@ -33,7 +33,7 @@
     </div>
     <div class="opciones">
       <div role="group" aria-label="Pantalla" id="pantallas">
-        <button type="button" data-pantalla="0" aria-pressed="true">Monito</button>
+        <button type="button" data-pantalla="0" aria-pressed="true">Momo</button>
         <button type="button" data-pantalla="1" aria-pressed="false">Tablero</button>
         <button type="button" data-pantalla="2" aria-pressed="false">Concentración</button>
         <button type="button" data-pantalla="3" aria-pressed="false">Recordatorios</button>
@@ -54,7 +54,7 @@
       <div role="group" aria-label="Movimiento" id="movimientos">
         <button type="button" data-movimiento="sacudir">Sacudir</button>
       </div>
-      <label class="disfraz">Disfraz del monito
+      <label class="disfraz">Disfraz de Momo
         <select id="disfraz">
           <option value="0">Normal, sin disfraz</option>
           <option value="1">Navidad</option>
@@ -93,14 +93,14 @@
     <ol class="pasos">
       <li><h3>Ponle nombre</h3>
         <p>Así se va a presentar cuando nazca. Pruébalo: arriba ya lo dice.</p>
-        <label class="nombre">Nombre del monito
+        <label class="nombre">Nombre de tu Momo
           <input id="nombre" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Pancho">
         </label>
         <p class="nota">Hasta 12 letras. Va por el cable a la placa, no se sube a internet. Si lo dejas vacío, conserva el que ya tenga.</p>
       </li>
       <li><h3>Conecta la placa</h3><p>Con el cable USB‑C, directo a la computadora.</p></li>
       <li><h3>Presiona Instalar y elige el puerto</h3>
-        <p>Suele llamarse <q>USB JTAG/serial debug unit</q>. Después elige <b lang="en">Install Monito</b>. Si es la primera vez, marca <b lang="en">Erase device</b> y sigue con <b lang="en">Next</b> e <b lang="en">Install</b>. Tarda uno o dos minutos.</p>
+        <p>Suele llamarse <q>USB JTAG/serial debug unit</q>. Después elige <b lang="en">Install Momo</b>. Si es la primera vez, marca <b lang="en">Erase device</b> y sigue con <b lang="en">Next</b> e <b lang="en">Install</b>. Tarda uno o dos minutos.</p>
         <esp-web-install-button manifest="manifest.json">
           <button slot="activate" class="boton grande" type="button">Instalar</button>
           <p slot="unsupported" class="aviso error">Este navegador no puede instalar. Abre esta página en Chrome o Edge, en una computadora.</p>
@@ -134,7 +134,7 @@
         <li>Deja esa pantalla abierta en el celular.</li>
         <li>Presiona el botón de arriba y elige la red de tu celular.</li>
       </ol>
-      <p>El monito recuerda una sola red: si le pones la del celular, olvida la de tu casa.</p>
+      <p>Momo recuerda una sola red: si le pones la del celular, olvida la de tu casa.</p>
     </details>
   </section>
 
@@ -142,8 +142,8 @@
     <h2 id="celular-titulo">Manéjalo desde el celular</h2>
     <p>Mándale mensajes que salen en su pantalla y cambia emoción, disfraz, ojos, recordatorios, fechas y nombre. No instalas nada en el celular.</p>
     <ol class="pasos">
-      <li><h3>Conéctalo al WiFi</h3><p>El celular debe estar en el mismo WiFi que el monito.</p></li>
-      <li><h3>Busca la pantalla Celular</h3><p>Toca BOOT hasta que salga el código QR. En el monito de esta página el código es solo de ejemplo.</p></li>
+      <li><h3>Conéctalo al WiFi</h3><p>El celular debe estar en el mismo WiFi que Momo.</p></li>
+      <li><h3>Busca la pantalla Celular</h3><p>Toca BOOT hasta que salga el código QR. En el Momo de esta página el código es solo de ejemplo.</p></li>
       <li><h3>Escanéalo con la cámara</h3><p>Abre la liga y listo. Guárdala en favoritos para no escanear cada vez.</p></li>
     </ol>
     <p class="nota">Quien escanee el código y esté en tu WiFi puede manejarlo. Para sacar a todos, mantén BOOT un segundo en esa pantalla: el código cambia.</p>
@@ -152,7 +152,7 @@
       <ol>
         <li>Revisa que el celular use el mismo WiFi y no los datos.</li>
         <li>No uses la red de invitados: muchas no dejan que los aparatos se hablen entre sí.</li>
-        <li>Escanea otra vez. La dirección del monito puede cambiar si se reinicia el módem.</li>
+        <li>Escanea otra vez. La dirección de Momo puede cambiar si se reinicia el módem.</li>
       </ol>
     </details>
   </section>

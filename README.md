@@ -1,13 +1,13 @@
-# Monito de escritorio
+# Momo
 
-Un monito con ojos animados, hora, fecha y clima para la placa **Waveshare ESP32-S3-LCD-2**.
+Momo es un compañerito de escritorio con ojos animados, hora, fecha y clima para la placa **Waveshare ESP32-S3-LCD-2**.
 Se prueba y se instala desde el navegador: **https://ingenieromucino.github.io/ojos-planos-esp32/**
 
 ## Uso
 
 | Botón BOOT | Qué hace |
 |---|---|
-| Toque corto | Siguiente pantalla: monito, tablero, concentración, recordatorios, ojos, disfraz, cumpleaños, cuenta regresiva, pila, celular |
+| Toque corto | Siguiente pantalla: Momo, tablero, concentración, recordatorios, ojos, disfraz, cumpleaños, cuenta regresiva, pila, celular |
 | 1 segundo | Siguiente emoción: normal, feliz, sorprendido, enojado, sueño. En concentración, empieza o detiene; en recordatorios, elige cada cuánto; en ojos y disfraz, cambia; en cumpleaños y cuenta regresiva, elige la fecha; en celular, cambia el código QR |
 
 | Movimiento | Qué hace |
@@ -20,22 +20,22 @@ Se prueba y se instala desde el navegador: **https://ingenieromucino.github.io/o
 Concentración (técnica pomodoro): 25 minutos de trabajo y 5 de descanso (15 cada cuatro). Avisa con la pantalla y sigue corriendo
 aunque cambies de pantalla. 
 Recordatorios: agua, estirarse y descansar la vista, por turnos, cada 30, 60 o 90 minutos. Vienen apagados y la
-elección se guarda en la placa. Solo salen sobre el monito y se quedan hasta tocar BOOT (máximo 2 minutos). Esperan si estás en los 25 minutos de trabajo, si es de noche o si está boca abajo.
+elección se guarda en la placa. Solo salen sobre Momo y se quedan hasta tocar BOOT (máximo 2 minutos). Esperan si estás en los 25 minutos de trabajo, si es de noche o si está boca abajo.
 
 El tablero alterna el clima de hoy, el de mañana y un aviso de paraguas si hay
 50% o más de probabilidad de lluvia. 
 
 Para elegir una fecha: mantén BOOT, cambia el mes con toques cortos, mantén para pasar al día y mantén para guardar.
 Después de diciembre está la opción de quitarla. Las fechas se guardan solo en la placa. Las pantallas de ajustes
-regresan solas al monito a los 30 segundos.
+regresan solas a Momo a los 30 segundos.
 
-Con una pila LiPo de 3.7 V conectada, la pantalla de pila muestra cuánta queda (aproximado). Con 15% o menos el monito se ve
+Con una pila LiPo de 3.7 V conectada, la pantalla de pila muestra cuánta queda (aproximado). Con 15% o menos Momo se ve
 cansado, enseña el porcentaje y baja la luz. La placa no le avisa al programa si está cargando.
 
 La pantalla de celular muestra un código QR. Al escanearlo se abre una página que sirve la propia placa (`src/celular.*`), para mandarle
 mensajes de hasta 60 letras y cambiar emoción, pantalla, ajustes y nombre. Funciona solo en el mismo WiFi.
 
-El nombre se escribe en la página antes de instalar y el monito se presenta con él. Va por USB a un sector propio de
+El nombre se escribe en la página antes de instalar y Momo se presenta con él. Va por USB a un sector propio de
 la memoria (`web/nombre.js`, partición `nombre`); no pasa por el repositorio ni por internet.
 
 Se disfraza solo según la fecha: Navidad (1 de diciembre al 6 de enero), Año Nuevo (31 de diciembre y 1 de enero),
@@ -43,7 +43,7 @@ Se disfraza solo según la fecha: Navidad (1 de diciembre al 6 de enero), Año N
 También se puede fijar uno en la pantalla de disfraz.
 
 De 11 pm a 7 am baja el brillo y le da sueño. Si eliges otra emoción a esas horas, dura 30 segundos.
-Sin WiFi el monito funciona; faltan la hora y el clima.
+Sin WiFi Momo funciona; faltan la hora y el clima.
 
 ## WiFi y privacidad
 
@@ -52,7 +52,7 @@ en la memoria de la placa solo si logró conectar. Esa memoria no está cifrada:
 placa, reinstala marcando *Erase device*. Actualizar sin marcarlo conserva el WiFi.
 
 El control por celular pide una clave de 12 letras al azar que crea cada placa y que solo viaja en el código QR. Quien lo
-escanee y esté en el mismo WiFi puede manejar al monito. Para sacar a todos, mantén BOOT un segundo en esa pantalla y el código cambia.
+escanee y esté en el mismo WiFi puede manejar a Momo. Para sacar a todos, mantén BOOT un segundo en esa pantalla y el código cambia.
 Va por HTTP sin cifrar dentro de la red de casa; no permite ver ni cambiar el WiFi.
 
 ## Pines
