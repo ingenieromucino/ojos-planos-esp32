@@ -70,7 +70,7 @@ async function iniciar() {
       const otro = await cargar(nueva.wasm);
       if (placa().id !== nueva.id) return;  // ya eligio otra mientras cargaba
       const disfraz = m.disfrazElegido();
-      actual = nueva, m = otro, dedo = null;
+      actual = nueva, m = otro, puntos = [], dedo = null;
       preparar(disfraz);
       m.pila(+$("#pila").value);
       reloj();
@@ -79,21 +79,22 @@ async function iniciar() {
   });
 
   // El dedo, en pixeles de la pantalla simulada
-  let dedo = null, soltado = false;
+  // Se guardan todos los puntos: en un cuadro lento caben varios, o el toque completo
+  let puntos = [], dedo = null, apretado = false;
   const tocar = (e) => {
     const r = lienzo.getBoundingClientRect();
-    dedo = [(e.clientX - r.left) / r.width * m.ancho(), (e.clientY - r.top) / r.height * m.alto()].map(Math.floor);
+    puntos.push([(e.clientX - r.left) / r.width * m.ancho(), (e.clientY - r.top) / r.height * m.alto()].map(Math.floor));
   };
   lienzo.addEventListener("pointerdown", (e) => {
     if (actual.id !== "touch" || e.button) return;
     audio ??= new AudioContext();
     audio.resume();
     lienzo.setPointerCapture(e.pointerId);
-    soltado = false;
+    apretado = true;
     tocar(e);
   });
-  lienzo.addEventListener("pointermove", (e) => { if (dedo && !soltado) tocar(e); });
-  for (const ev of ["pointerup", "pointercancel"]) lienzo.addEventListener(ev, () => { soltado = true; });
+  lienzo.addEventListener("pointermove", (e) => { if (apretado) tocar(e); });
+  for (const ev of ["pointerup", "pointercancel"]) lienzo.addEventListener(ev, () => { if (apretado) apretado = false, puntos.push(null); });
 
   let espera = 0;
   const nombrar = () => {
@@ -134,8 +135,8 @@ async function iniciar() {
     m.mover(...(movimiento ? movimiento[1](s) : [0, 1, 0]), t);
     m.boton(abajo ? 1 : 0, t);
     if (actual.id === "touch") {
-      m.tocar(dedo ? 1 : 0, ...(dedo ?? [0, 0]), t);
-      if (soltado) dedo = null, soltado = false;  // hasta aqui, para no perder un toque muy rapido
+      for (dedo of puntos.length ? puntos : [dedo]) m.tocar(dedo ? 1 : 0, ...(dedo ?? [0, 0]), t);
+      puntos = [];
       sonar(m, m.sonido());
     }
     const p = m.cuadro(t);
