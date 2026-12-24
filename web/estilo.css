@@ -52,6 +52,8 @@ main { max-width: 52rem; margin: auto; padding: clamp(2.5rem, 7vw, 5rem) clamp(1
 main section { display: grid; gap: 1.1rem; min-width: 0; }
 .aviso { background: #ffd982; border-radius: 14px; padding: .9rem 1.1rem; max-width: none; }
 .aviso.error, .aviso.mal { background: var(--coral); color: #fff; }
+.aviso.tactil { display: flex; gap: .8rem; align-items: center; color: var(--tinta); }
+.tactil svg { flex: none; }
 .pasos { list-style: none; counter-reset: p; margin: .6rem 0; padding: 0; display: grid; gap: 1.8rem; }
 .pasos > li { counter-increment: p; display: grid; gap: .6rem; padding-left: 3.6rem; position: relative; justify-items: start; }
 .pasos > li::before { content: counter(p); position: absolute; left: 0; top: -.35rem; width: 2.5rem; height: 2.5rem; border-radius: 50%;
