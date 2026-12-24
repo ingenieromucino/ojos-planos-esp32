@@ -24,14 +24,14 @@ float sine(float t) {
 void Lienzo::fill(const Rect& r, Color c) {
   const uint16_t v = rgb565(c);
   for (int y = r.y0; y < r.y1; y++) {
-    uint16_t* p = px + y * W;
+    uint16_t* p = px + y * PW;
     for (int x = r.x0; x < r.x1; x++) p[x] = v;
   }
   touched.add(r);
 }
 
 void Lienzo::column(int x, float lo, float hi, const Span* s, int n, uint16_t c, int alpha) {
-  const int y0 = int(lo), y1 = minv(int(hi) + 1, H);
+  const int y0 = int(lo), y1 = minv(int(hi) + 1, PH);
   // Tramo donde las 4 muestras cubren el pixel completo
   float solidLo = lo, solidHi = hi;
   for (int i = 0; i < n; i++) {
@@ -39,8 +39,8 @@ void Lienzo::column(int x, float lo, float hi, const Span* s, int n, uint16_t c,
     solidHi = minv(solidHi, s[i].bottom);
   }
   const int full0 = int(solidLo) + 1, full1 = int(solidHi);
-  uint16_t* p = px + y0 * W + x;
-  for (int y = y0; y < y1; y++, p += W) {
+  uint16_t* p = px + y0 * PW + x;
+  for (int y = y0; y < y1; y++, p += PW) {
     int a;
     if (n == 4 && y >= full0 && y < full1) {
       a = 256;
@@ -78,7 +78,7 @@ void Lienzo::roundRect(float x, float y, float w, float h, float r, Color c, flo
 void Lienzo::triangle(float x0, float y0, float x1, float y1, float x2, float y2, Color c) {
   const float ex[3][4] = {{x0, y0, x1, y1}, {x1, y1, x2, y2}, {x2, y2, x0, y0}};
   columns(minv(x0, minv(x1, x2)), maxv(x0, maxv(x1, x2)), c, 1, [&](float x) {
-    Span s{float(H), 0};
+    Span s{BOTTOM, TOP};
     for (const auto& e : ex) {
       if ((x < e[0]) == (x < e[2])) continue;
       const float y = e[1] + (e[3] - e[1]) * (x - e[0]) / (e[2] - e[0]);
@@ -101,20 +101,23 @@ int Lienzo::textWidth(const Font& f, const char* s) {
   int w = 0;
   while (*s)
     if (const Glyph* g = next(f, s)) w += g->advance;
-  return w;
+  return int(w / SCALE + 0.99f);
 }
 
 int Lienzo::text(const Font& f, int x, int y, const char* s, Color color, float alpha) {
   const uint16_t c = rgb565(color);
   const int a = int(clampv(alpha, 0.0f, 1.0f) * 256);
+  const int start = x;
+  x = int(x * SCALE + OX), y = int(y * SCALE + OY);
+  const int from = x;
   while (*s) {
     const Glyph* g = next(f, s);
     if (!g) continue;
     const int stride = (g->w + 1) / 2, gx = x + g->x, gy = y + g->y;
-    for (int r = maxv(0, -gy); r < g->h && gy + r < H; r++) {
+    for (int r = maxv(0, -gy); r < g->h && gy + r < PH; r++) {
       const uint8_t* d = f.data + g->offset + r * stride;
-      uint16_t* p = px + (gy + r) * W;
-      for (int k = maxv(0, -gx); k < g->w && gx + k < W; k++) {
+      uint16_t* p = px + (gy + r) * PW;
+      for (int k = maxv(0, -gx); k < g->w && gx + k < PW; k++) {
         const int v = k & 1 ? d[k / 2] & 15 : d[k / 2] >> 4;
         if (v) p[gx + k] = blend(p[gx + k], c, (v * 273 >> 4) * a >> 8);
       }
@@ -122,7 +125,7 @@ int Lienzo::text(const Font& f, int x, int y, const char* s, Color color, float 
     if (g->w) touched.add(gx, gy, gx + g->w, gy + g->h);
     x += g->advance;
   }
-  return x;
+  return start + int((x - from) / SCALE + 0.99f);
 }
 
 }  // namespace monito

@@ -1,5 +1,5 @@
 #include <Arduino.h>
-#include "../src/red.h"
+#include "../src/comun/red.h"
 extern "C" esp_err_t esp_crt_bundle_attach(void*) { return ESP_OK; }
 int main() {
   red::begin();

@@ -6,14 +6,16 @@ cd "$(dirname "$0")/.."
 VERSION="${FW_VERSION:-dev}"
 EWT=10.5.2
 EWT_SHA512="i5qsHv1bnrb/9gmKEN7qIaDTMOMy6OctrgFVXStrU2s79erY2Z7IKydveNk0eDhQTarfwyR4eXspOUIF6kYawg=="
-BUILD=.pio/build/monito
 CORE="${PLATFORMIO_CORE_DIR:-$HOME/.platformio}"
 PY="${PIO_PYTHON:-python3}"
 
-python3 scripts/check_iram.py "$BUILD/firmware.elf" "$CORE/packages/toolchain-xtensa-esp32s3/bin/xtensa-esp32s3-elf-objdump"
+PLACAS="monito monito-touch"
+for p in $PLACAS; do
+  python3 scripts/check_iram.py ".pio/build/$p/firmware.elf" "$CORE/packages/toolchain-xtensa-esp32s3/bin/xtensa-esp32s3-elf-objdump"
+done
 
 rm -rf _site && mkdir -p _site/firmware .cache
-[ -f web/monito.wasm ] || scripts/build_wasm.sh
+{ [ -f web/monito.wasm ] && [ -f web/monito-redondo.wasm ]; } || scripts/build_wasm.sh
 cp -r web/. _site/
 
 TGZ=".cache/esp-web-tools-$EWT.tgz"
@@ -23,11 +25,14 @@ mkdir -p _site/esp-web-tools
 tar xzf "$TGZ" -C _site/esp-web-tools --strip-components=3 package/dist/web
 tar xzf "$TGZ" -C _site/esp-web-tools --strip-components=1 package/LICENSE
 
-"$PY" "$CORE/packages/tool-esptoolpy/esptool.py" --chip esp32s3 merge_bin \
-  -o _site/firmware/monito.bin --flash_mode dio --flash_freq 80m --flash_size 16MB \
+for p in $PLACAS; do
+  BUILD=".pio/build/$p"
+  "$PY" "$CORE/packages/tool-esptoolpy/esptool.py" --chip esp32s3 merge_bin \
+  -o "_site/firmware/$p.bin" --flash_mode dio --flash_freq 80m --flash_size 16MB \
   0x0 "$BUILD/bootloader.bin" 0x8000 "$BUILD/partitions.bin" \
   0xe000 "$CORE/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin" \
   0x10000 "$BUILD/firmware.bin"
+done
 
 md5sum _site/firmware/monito.bin | cut -d' ' -f1 > _site/firmware/monito.md5
 

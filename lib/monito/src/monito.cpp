@@ -1,5 +1,16 @@
 #include "monito.h"
 
+// Como se dice en pantalla lo que hay que hacer para cambiar algo
+#ifdef MONITO_REDONDO
+#define CAMBIAR "Toca"
+#define DETENER "Mantén el dedo"
+#define SEGUIR "Toca"
+#else
+#define CAMBIAR "Mantén BOOT"
+#define DETENER "Mantén BOOT"
+#define SEGUIR "Toca BOOT"
+#endif
+
 namespace monito {
 
 static constexpr Color INK = hex(0x231B33), CREAM = hex(0xFFF7E6), PINK = hex(0xF2607A);
@@ -80,6 +91,7 @@ void App::setEmotion(Emotion e) {
   reacting_ = false;
   awake_ = true;  // de noche, la emocion elegida se ve 30 s y vuelve el sueno
   awakeUntil_ = now_ + 30000;
+  play(soundOf(e));
 }
 
 void App::button(bool down, uint32_t ms) {
@@ -112,17 +124,19 @@ void App::setSettings(const Settings& s) {
     if (d.month < 1 || d.month > 12 || d.day < 1 || d.day > monthDays(d.month)) d = Date();
   };
   check(set_.birthday), check(set_.event);
+  if (s.volume > 3) set_.volume = 2;
   setReminders(s.reminders);
 }
 
-void App::shortPress() {
+void App::step(int dir) {
   touchedAt_ = now_;
   redraw_ = true;
   if (alerting_) alerting_ = false;  // el primer toque solo calla el aviso
-  else if (edit_ == 1) draft_.month = (draft_.month + 1) % 13;  // despues de diciembre: sin fecha
-  else if (edit_ == 2) draft_.day = draft_.day % monthDays(draft_.month) + 1;
+  else if (edit_ == 1) draft_.month = (draft_.month + dir + 13) % 13;  // despues de diciembre: sin fecha
+  else if (edit_ == 2) draft_.day = (draft_.day - 1 + dir + monthDays(draft_.month)) % monthDays(draft_.month) + 1;
   else {
-    setScreen(Screen((screen_ + 1) % SCREEN_COUNT));
+    play(Sound::CAMBIO);
+    setScreen(Screen((screen_ + dir + SCREENS) % SCREENS));
     if (screen_ == CARA && name_[0]) greet(Greet::NOMBRE, 2500);
   }
 }
@@ -150,6 +164,10 @@ void App::longPress() {
     case DISFRAZ:
       set_.costume = (set_.costume + 1) % (int(Costume::COUNT) + 1);
       break;
+    case SONIDO:
+      set_.volume = (set_.volume + 1) % 4;
+      play(Sound::FELIZ);  // para oir que tan fuerte quedo
+      break;
     case CUMPLE:
     case CUENTA:
       if (edit_ == 0) {
@@ -168,6 +186,71 @@ void App::longPress() {
       setEmotion(Emotion((emotion() + 1) % EMOTION_COUNT));
       if (screen_ != CARA) setScreen(CARA);  // para que se vea el cambio
   }
+}
+
+// ---------- dedo ----------
+void App::touch(bool down, int px, int py, uint32_t ms) {
+  now_ = ms;
+  if (down) {
+    if (flipped_) px = PW - 1 - px, py = PH - 1 - py;
+    const float x = (px - OX) / SCALE, y = (py - OY) / SCALE;
+    if (!finger_) {
+      finger_ = true, held_ = petting_ = false;
+      fromX_ = fingerX_ = x, fromY_ = fingerY_ = y;
+      path_ = 0, fingerAt_ = ms;
+    }
+    const float dx = x - fingerX_, dy = y - fingerY_, moved = root(dx * dx + dy * dy);
+    if (moved > 2) path_ += moved, fingerX_ = x, fingerY_ = y;  // menos es temblor
+    const float fx = x - fromX_, fy = y - fromY_;
+    // Acariciar: el dedo va y viene, asi que recorre mucho mas de lo que se aleja
+    if (shown_ == CARA && !alerting_ && !held_ && !petting_ && path_ > 150 && path_ > 1.8f * root(fx * fx + fy * fy)) {
+      petting_ = true;
+      purrAt_ = ms;
+    }
+    if (petting_ && moved > 2) react(FELIZ, 1500);
+    if (petting_ && int32_t(ms - purrAt_) >= 0) play(Sound::RONRONEO), purrAt_ = ms + 1100;
+    if (!held_ && !petting_ && path_ < 18 && ms - fingerAt_ >= 1000) {
+      held_ = true;
+      longPress();
+    }
+    return;
+  }
+  if (!finger_) return;
+  finger_ = false;
+  if (held_ || petting_) return;
+  const float dx = fingerX_ - fromX_, dy = absf(fingerY_ - fromY_);
+  if (absf(dx) > 45 && absf(dx) > 1.5f * dy && ms - fingerAt_ < 800) step(dx < 0 ? 1 : -1);
+  else if (path_ < 18) tap(fromX_, fromY_);
+}
+
+void App::tap(float x, float y) {
+  touchedAt_ = now_;
+  if (alerting_ || edit_) return step(1);  // calla el aviso, o pasa al mes o dia siguiente
+  if (shown_ == CARA) {
+    const int side = x < 160 ? -1 : 1;
+    const float dx = x - 160 - side * 63, dy = y - 112;
+    if (dx * dx + dy * dy > 56 * 56) return react(y > 150 ? FELIZ : SORPRENDIDO, 1300);
+    if (now_ - pokedAt_ > 6000) pokes_ = 0;
+    pokedSide_ = side, pokedAt_ = now_;
+    if (++pokes_ >= 3) pokes_ = 0, react(ENOJADO, 3000);  // a la tercera se enoja
+    else play(Sound::PIQUETE);
+    return;
+  }
+  // Detener la concentracion pide dejar el dedo, para no perderla por un roce
+  if (screen_ != TABLERO && screen_ != PILA && !(screen_ == POMODORO && phase_ != Phase::LISTO)) longPress();
+}
+
+// ---------- sonido ----------
+Sound App::soundOf(Emotion e) {
+  return e == FELIZ ? Sound::FELIZ : e == SORPRENDIDO ? Sound::SORPRESA : e == ENOJADO ? Sound::ENOJO
+         : e == SUENO ? Sound::BOSTEZO : e == MAREADO ? Sound::MAREO : Sound::NADA;
+}
+
+void App::play(Sound s) {
+  // De noche solo se oye lo que la persona dejo corriendo o esta ajustando
+  if (!set_.volume || s == Sound::NADA) return;
+  if (night() && s != Sound::TERMINO && screen_ != SONIDO) return;
+  sound_ = s;
 }
 
 void App::motion(float x, float y, float z, uint32_t ms) {
@@ -240,14 +323,14 @@ Rect App::frame(uint32_t ms) {
   }
   if (pending_ != Greet::NADA) {  // el reloj del saludo empieza con el primer cuadro
     if (pending_ == Greet::NACE) born_ = true, react(SUENO, 2500);
-    else greet(Greet::HOLA, 5000);
+    else greet(Greet::HOLA, 5000), play(Sound::HOLA);
     pending_ = Greet::NADA;
   }
   stepFace(dt);
   // Las pantallas de ajustes y la de pila regresan solas al monito
   if (now_ - touchedAt_ > 30000 && !pressed_ && !alerting_) {
     if (edit_) edit_ = 0, redraw_ = true;
-    if ((screen_ >= RECORDATORIOS && screen_ <= CUMPLE) || screen_ == PILA) setScreen(CARA);
+    if ((screen_ >= RECORDATORIOS && screen_ <= CUMPLE) || screen_ >= PILA) setScreen(CARA);
   }
   stepPomodoro();
   stepReminders();
@@ -259,7 +342,7 @@ Rect App::frame(uint32_t ms) {
   return show == CARA || show == OJOS || show == DISFRAZ ? drawFace() : show == TABLERO ? drawBoard()
          : show == POMODORO ? drawPomodoro()
          : show == RECORDATORIOS ? drawReminders()
-         : show == PILA ? drawBattery() : drawDate();
+         : show == PILA ? drawBattery() : show == SONIDO ? drawSound() : drawDate();
 }
 
 // ---------- animacion ----------
@@ -344,6 +427,9 @@ void App::stepFace(float dt) {
     }
   }
   if (leaning_ && e != SUENO && e != MAREADO) goalX_ = leanX_, goalY_ = leanY_, lookWait_ = 0.4f;
+  if (finger_ && shown_ == CARA && e != SUENO) {  // sigue el dedo
+    goalX_ = clampv((fingerX_ - 160) / 110, -1.0f, 1.0f), goalY_ = clampv((fingerY_ - 112) / 90, -1.0f, 1.0f), lookWait_ = 0.4f;
+  }
   if (e == MAREADO) goalX_ = sine(spin_) * 0.6f, goalY_ = sine(spin_ + 0.25f) * 0.6f, lookWait_ = 0.4f;
   if ((screen_ == OJOS || screen_ == DISFRAZ) && !reacting_) goalX_ = goalY_ = 0, lookWait_ = 0.4f;
   lift_ += ((greeting() && screen_ == CARA ? 14 : 0) - lift_) * minv(dt * 9, 1.0f);
@@ -402,17 +488,20 @@ Costume App::costume() const {
 
 void App::drawEye(int side, float cx, float cy) {
   const Pose& p = pose_;
-  const float rx = p.eyeW + blink_ * 2, ry = p.eyeH;
+  // Un piquete cierra solo ese ojo, y lo abre poco a poco
+  const float hurt = pokedSide_ == side && pokedAt_ ? clampv((900 - float(now_ - pokedAt_)) / 250, 0.0f, 1.0f) : 0;
+  const float blink = emotion() == MAREADO ? 0 : maxv(blink_, hurt);
+  const float rx = p.eyeW + blink * 2, ry = p.eyeH;
   const Color lidColor = mix(skin_, INK, 0.24f);
   auto edge = [&](float x, float r1, float r2) {
     const float u = (x - cx) / r1;
     return r2 * root(1 - u * u);
   };
-  const float lid = maxv(p.lid, mix(p.lid, 0.86f, blink_));
+  const float lid = maxv(p.lid, mix(p.lid, 0.86f, blink));
   // Linea del parpado en cada columna: altura + inclinacion + un poco de curva
   auto lidY = [&](float x) {
     const float u = (x - cx) / rx;
-    return cy - ry + 2 * ry * lid - side * u * p.lidTilt * ry * (1 - blink_) +
+    return cy - ry + 2 * ry * lid - side * u * p.lidTilt * ry * (1 - blink) +
            (lid - 0.5f) * 0.42f * ry * (1 - u * u);
   };
   auto cheekY = [&](float x) {
@@ -470,6 +559,13 @@ void App::drawEye(int side, float cx, float cy) {
   }
 }
 
+// Altura del borde de arriba: recto en 0, o la curva de la pantalla redonda
+static float rim(float x) {
+  if (!ROUND) return 0;
+  const float r = PW / 2 / SCALE;
+  return 120 - root(r * r - (x - 160) * (x - 160));
+}
+
 // Lo que va detras de los ojos
 void App::drawCostumeBack() {
   static constexpr Color PARTY[] = {hex(0xF2607A), hex(0xFFC043), hex(0x4FB4F0), hex(0xFFFDF8), hex(0x8A4FD0)};
@@ -480,25 +576,29 @@ void App::drawCostumeBack() {
     case Costume::CUMPLE:
     case Costume::ANO_NUEVO:
       for (int i = 0; i < 26; i++) {  // confeti
-        const float y = float((i * 83 + now_ / (22 + i % 4 * 5)) % 250) - 5;
-        canvas.ellipse(8 + i * 97 % 306 + 5 * sine(y / 80 + i * 0.3f), y, 3 + i % 3, 2.5f + i % 2, PARTY[i % 5]);
+        const float y = float((i * 83 + now_ / (22 + i % 4 * 5)) % int(BOTTOM - TOP + 10)) + TOP - 5;
+        canvas.ellipse(int(LEFT) + 8 + i * 97 % int(RIGHT - LEFT - 14) + 5 * sine(y / 80 + i * 0.3f), y, 3 + i % 3, 2.5f + i % 2, PARTY[i % 5]);
       }
-      for (int i = 0; i < 10; i++) canvas.triangle(i * 32 + 2, 0, i * 32 + 30, 0, i * 32 + 16, 26, PARTY[i % 5]);
+      for (int i = 0; i < 10; i++) {
+        const float x = i * 32;
+        canvas.triangle(x + 2, rim(x + 2), x + 30, rim(x + 30), x + 16, rim(x + 16) + 26, PARTY[i % 5]);
+      }
       break;
     case Costume::AMOR:
       for (int i = 0; i < 6; i++) {
         const float t = float((now_ + i * 1300) % 7800) / 7800;
         const float fade = t < 0.15f ? t / 0.15f : t > 0.75f ? (1 - t) * 4 : 1;
-        heart((i * 53 + 22) % 300 + 10 + 6 * sine(t * 2), 235 - t * 225, 7 + i % 3 * 2, hex(0xE0304F), fade * 0.8f);
+        heart((i * 53 + 22) % 300 + 10 + 6 * sine(t * 2), BOTTOM - 5 - t * (BOTTOM - TOP - 15), 7 + i % 3 * 2, hex(0xE0304F), fade * 0.8f);
       }
       break;
     case Costume::PATRIAS: {  // ala del sombrero con liston tricolor
       auto brim = [&](float from, float to, Color c) {
-        canvas.columns(0, W, c, 1, [&](float x) {
+        canvas.columns(LEFT, RIGHT, c, 1, [&](float x) {
           const float u = (x - 160) / 160, y = 7 * u * u;
-          return Span{maxv(from - y, 0.0f), to - y};
+          return Span{maxv(from - y, TOP), to - y};
         });
       };
+      if (ROUND) brim(TOP, 2, hex(0xB9822E));  // copa del sombrero
       brim(0, 28, hex(0xD9A441));
       brim(8, 13, hex(0x1E8449)), brim(13, 18, hex(0xFFFDF8)), brim(18, 23, hex(0xC8283C));
       break;
@@ -506,9 +606,10 @@ void App::drawCostumeBack() {
     case Costume::MUERTOS:
       for (int i = 0; i < 12; i++) {  // corona de cempasuchil
         const float x = 6 + i * 28;
-        canvas.ellipse(x, 6, 15, 15, hex(0xF28C28));
-        canvas.ellipse(x, 6, 9, 9, hex(0xFFC043));
-        canvas.ellipse(x, 6, 4, 4, hex(0xF28C28));
+        const float y = 6 + rim(x);
+        canvas.ellipse(x, y, 15, 15, hex(0xF28C28));
+        canvas.ellipse(x, y, 9, 9, hex(0xFFC043));
+        canvas.ellipse(x, y, 4, 4, hex(0xF28C28));
       }
       break;
     default:
@@ -523,7 +624,7 @@ void App::drawHat() {
     const float u = x / 46;
     return Span{0, 58 * (1 - u * u) + 12 + swing * (1 - u)};
   });
-  canvas.fill({0, 0, W, 9}, red);
+  canvas.band(9, red);
   for (int i = 0; i < 15; i++) canvas.ellipse(34 + i * 21, 10 + (i & 1) * 2, 14, 9, fur);
   canvas.ellipse(15, 70 + swing, 13, 13, fur);
 }
@@ -532,7 +633,7 @@ Rect App::drawFace() {
   const uint16_t skin = rgb565(skin_);
   const bool all = redraw_ || skin != drawnSkin_;
   canvas.touched = Rect();
-  if (all) canvas.fill({0, 0, W, H}, skin_);
+  if (all) canvas.clear(skin_);
   else if (!previous_.empty()) canvas.fill(previous_, skin_);
   drawnSkin_ = skin;
   redraw_ = false;
@@ -614,7 +715,7 @@ Rect App::drawFace() {
     static const char* const NAMES[] = {"Según la fecha", "Sin disfraz", "Navidad", "Año Nuevo", "14 de febrero",
                                         "Fiestas patrias", "Día de Muertos", "Cumpleaños"};
     Text t;
-    if (now_ - touchedAt_ > 2500 && now_ / 2500 % 2) t.add("Mantén BOOT para cambiar");
+    if (now_ - touchedAt_ > 2500 && now_ / 2500 % 2) t.add(CAMBIAR " para cambiar");
     else t.add("Disfraz: ").add(NAMES[set_.costume]);
     canvas.roundRect(26, 213, 268, 26, 13, INK);
     canvas.text(kFontChica, (W - Lienzo::textWidth(kFontChica, t.s)) / 2, 232, t.s, CREAM);
@@ -625,7 +726,7 @@ Rect App::drawFace() {
     Text t;
     t.add("Ojos ").add(EYES[set_.eyes].name);
     canvas.text(kFontTexto, (W - Lienzo::textWidth(kFontTexto, t.s)) / 2, 206, t.s, CREAM);
-    const char* hint = "Mantén BOOT para cambiar";
+    const char* hint = CAMBIAR " para cambiar";
     canvas.text(kFontChica, (W - Lienzo::textWidth(kFontChica, hint)) / 2, 228, hint, CREAM, 0.85f);
   }
 
@@ -752,7 +853,7 @@ Rect App::drawBoard() {
   const Color ink = dark ? hex(0xF4E9D2) : INK;
   const Color card = dark ? hex(0x26305C) : hex(0x237F78);
   canvas.touched = Rect();
-  canvas.fill({0, 0, W, H}, paper);
+  canvas.clear(paper);
 
   // Hora en formato de 12 horas; los dos puntos quedan siempre en el mismo lugar
   Text hour, minute;
@@ -842,6 +943,7 @@ void App::alert(Screen s, uint32_t ms) {
   alertScreen_ = s;
   alertUntil_ = now_ + ms;
   reacting_ = false;
+  play(s == POMODORO ? Sound::TERMINO : Sound::RECORDATORIO);
 }
 
 void App::stepPomodoro() {
@@ -871,7 +973,7 @@ Rect App::drawPomodoro() {
   const Color paper = phase_ == Phase::TRABAJO ? hex(0xA83238) : phase_ == Phase::DESCANSO ? hex(0x237F78) : INK;
   const Color back = flash ? hex(0xFFC043) : paper, ink = flash ? INK : CREAM;
   canvas.touched = Rect();
-  canvas.fill({0, 0, W, H}, back);
+  canvas.clear(back);
   auto center = [&](const Font& f, int y, const char* t, float alpha = 1) {
     canvas.text(f, (W - Lienzo::textWidth(f, t)) / 2, y, t, ink, alpha);
   };
@@ -894,8 +996,8 @@ Rect App::drawPomodoro() {
   // Un punto por pomodoro terminado; al cuarto toca descanso largo
   const int full = done_ && done_ % 4 == 0 && phase_ == Phase::DESCANSO ? 4 : done_ % 4;
   for (int i = 0; i < 4; i++) canvas.ellipse(130 + i * 20, 194, 5, 5, ink, i < full ? 1 : 0.25f);
-  center(kFontChica, 226, alerting_ ? "Toca BOOT para seguir"
-                          : phase_ == Phase::LISTO ? "Mantén BOOT para empezar" : "Mantén BOOT para detener", 0.85f);
+  center(kFontChica, 226, alerting_ ? SEGUIR " para seguir"
+                          : phase_ == Phase::LISTO ? CAMBIAR " para empezar" : DETENER " para detener", 0.85f);
   return canvas.touched;
 }
 
@@ -957,7 +1059,7 @@ Rect App::drawReminders() {
 
   const Color back = flash ? hex(0xFFC043) : hex(0x2F5DA8), ink = flash ? INK : CREAM;
   canvas.touched = Rect();
-  canvas.fill({0, 0, W, H}, back);
+  canvas.clear(back);
   auto center = [&](const Font& f, int y, const char* t, float alpha = 1) {
     canvas.text(f, (W - Lienzo::textWidth(f, t)) / 2, y, t, ink, alpha);
   };
@@ -965,7 +1067,7 @@ Rect App::drawReminders() {
     drawReminderIcon(kind_, 160, 84, ink);
     center(kFontTexto, 170, REMIND_TITLE[kind_]);
     center(kFontChica, 196, REMIND_HINT[kind_], 0.9f);
-    center(kFontChica, 226, "Toca BOOT para seguir", 0.7f);
+    center(kFontChica, 226, SEGUIR " para seguir", 0.7f);
     return canvas.touched;
   }
   center(kFontTexto, 40, "Recordatorios");
@@ -983,7 +1085,7 @@ Rect App::drawReminders() {
     center(kFontChica, 142, "Agua, estirarte y descansar", 0.85f);
     center(kFontChica, 164, "la vista cada cierto tiempo", 0.85f);
   }
-  center(kFontChica, 226, set_.reminders ? "Mantén BOOT para cambiar" : "Mantén BOOT para prenderlos", 0.85f);
+  center(kFontChica, 226, set_.reminders ? CAMBIAR " para cambiar" : CAMBIAR " para prenderlos", 0.85f);
   return canvas.touched;
 }
 
@@ -1027,7 +1129,7 @@ Rect App::drawDate() {
   redraw_ = false;
 
   canvas.touched = Rect();
-  canvas.fill({0, 0, W, H}, birthday ? hex(0x7A3FA6) : hex(0x14667A));
+  canvas.clear(birthday ? hex(0x7A3FA6) : hex(0x14667A));
   auto center = [&](const Font& f, int x, int y, const char* t, Color c, float alpha = 1) {
     canvas.text(f, x - Lienzo::textWidth(f, t) / 2, y, t, c, alpha);
   };
@@ -1069,7 +1171,7 @@ Rect App::drawDate() {
     center(kFontHora, 160, 142, n.s, CREAM);
     center(kFontTexto, 160, 182, line.s, CREAM);
   }
-  center(kFontChica, 160, 226, d.month ? "Mantén BOOT para cambiarla" : "Mantén BOOT para elegirla", CREAM, 0.7f);
+  center(kFontChica, 160, 226, d.month ? CAMBIAR " para cambiarla" : CAMBIAR " para elegirla", CREAM, 0.7f);
   return canvas.touched;
 }
 
@@ -1082,7 +1184,7 @@ Rect App::drawBattery() {
   redraw_ = false;
 
   canvas.touched = Rect();
-  canvas.fill({0, 0, W, H}, low_ ? hex(0x8E2F3C) : hex(0x246B4A));
+  canvas.clear(low_ ? hex(0x8E2F3C) : hex(0x246B4A));
   auto center = [&](const Font& f, int y, const char* t, float alpha = 1) {
     canvas.text(f, (W - Lienzo::textWidth(f, t)) / 2, y, t, CREAM, alpha);
   };
@@ -1104,6 +1206,34 @@ Rect App::drawBattery() {
   center(kFontTexto, 176, low_ ? "Conéctame para cargar" : percent_ < 50 ? "Todavía aguanta" : "Va muy bien");
   detail.add(volts / 100).add(".").add(volts % 100, 2).add(" volts · aproximado");
   center(kFontChica, 204, detail.s, 0.85f);
+  return canvas.touched;
+}
+
+// ---------- sonido ----------
+Rect App::drawSound() {
+  if (!redraw_ && set_.volume == soundKey_) return Rect();
+  soundKey_ = set_.volume;
+  redraw_ = false;
+  canvas.touched = Rect();
+  canvas.clear(hex(0x5B3FA0));
+  auto center = [&](const Font& f, int y, const char* t, float alpha = 1) {
+    canvas.text(f, (W - Lienzo::textWidth(f, t)) / 2, y, t, CREAM, alpha);
+  };
+  center(kFontTexto, 36, "Sonido");
+  const float on = set_.volume ? 1 : 0.35f;
+  canvas.roundRect(82, 88, 24, 36, 5, CREAM, on);
+  canvas.columns(108, 134, CREAM, on, [&](float x) {
+    const float h = 14 + (x - 108) * 0.9f;
+    return Span{106 - h, 106 + h};
+  });
+  for (int i = 0; i < 3; i++) {
+    const float h = 28 + i * 22;
+    canvas.roundRect(156 + i * 30, 106 - h / 2, 14, h, 7, CREAM, i < set_.volume ? 1 : 0.2f);
+  }
+  static const char* const LEVELS[] = {"Sin sonido", "Bajito", "Normal", "Fuerte"};
+  center(kFontTexto, 178, LEVELS[set_.volume]);
+  center(kFontChica, 204, "De noche no hace ruido", 0.85f);
+  center(kFontChica, 226, CAMBIAR " para cambiar", 0.7f);
   return canvas.touched;
 }
 

@@ -1,6 +1,7 @@
 # Monito de escritorio
 
 Un monito con ojos animados, hora, fecha y clima para la placa **Waveshare ESP32-S3-LCD-2**.
+También hay versión para la **Waveshare ESP32-S3-Touch-AMOLED-1.75**, redonda, con touch y sonido (en prueba; ver abajo).
 Se prueba y se instala desde el navegador: **https://ingenieromucino.github.io/ojos-planos-esp32/**
 
 ## Uso
@@ -42,6 +43,25 @@ También se puede fijar uno en la pantalla de disfraz.
 De 11 pm a 7 am baja el brillo y le da sueño. Si eliges otra emoción a esas horas, dura 30 segundos.
 Sin WiFi el monito funciona; faltan la hora y el clima.
 
+## Versión redonda con touch y sonido
+
+Es el mismo monito, con todo lo anterior, y además:
+
+| Con el dedo | Qué hace |
+|---|---|
+| Deslizar a los lados | Cambia de pantalla |
+| Dejarlo 1 segundo | Lo mismo que mantener BOOT |
+| Tocar una pantalla de ajustes | Cambia el ajuste, o empieza la concentración |
+| Moverlo sobre la cara | La mirada lo sigue |
+| Acariciar la cara | Se pone feliz y ronronea |
+| Picarle un ojo | Lo cierra; a la tercera se enoja |
+
+Tiene una pantalla más, la de sonido: apagado, bajito, normal o fuerte. De 11 pm a 7 am solo suena el fin de la
+concentración. El sonido necesita una bocina en el conector MX1.25 de la placa. Los micrófonos todavía no se usan.
+
+Todavía no se elige desde la página. `scripts/build_site.sh` deja el firmware completo en
+`_site/firmware/monito-touch.bin`, que se escribe en `0x0`.
+
 ## WiFi y privacidad
 
 No hay redes ni contraseñas en este repositorio. La clave se manda por USB (Improv Serial) y se guarda
@@ -50,20 +70,25 @@ placa, reinstala marcando *Erase device*. Actualizar sin marcarlo conserva el Wi
 
 ## Pines
 
-Confirmados con el [demo oficial](https://files.waveshare.com/wiki/ESP32-S3-LCD-2/ESP32-S3-LCD-2-Demo.zip) de Waveshare:
+**ESP32-S3-LCD-2.** Confirmados con el [demo oficial](https://files.waveshare.com/wiki/ESP32-S3-LCD-2/ESP32-S3-LCD-2-Demo.zip) de Waveshare:
 SCLK 39, MOSI 38, CS 45, DC 42, luz 1, BOOT 0, CS de la microSD 41, sensor QMI8658 en SDA 48 y SCL 47 (0x6B). La pantalla no tiene pin de reset propio en el demo (-1).
+
+**ESP32-S3-Touch-AMOLED-1.75.** Del [repositorio oficial](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75), sin probar aún en la placa:
+pantalla CO5300 por QSPI (CS 12, SCLK 38, datos 4 a 7, reset 39); I2C en SDA 15 y SCL 14 con touch CST9217 (0x5A, reset 40),
+sensor QMI8658 (0x6B), pila AXP2101 (0x34) y codec ES8311 (0x18); I2S con MCLK 42, BCLK 9, WS 45, datos 8; amplificador 46; BOOT 0.
 
 ## Cómo está hecho
 
 - `lib/monito/`: dibujo, animación, botón y modo noche, en C++ sin dependencias.
-- `src/`: lo propio de la placa (pantalla, sensor, WiFi, Improv, hora, clima).
+- `src/comun/`: programa principal, WiFi, Improv, hora, clima y nombre, igual para las dos placas.
+- `src/placa_lcd2/` y `src/placa_touch/`: lo propio de cada placa. Cumplen lo que pide `src/comun/placa.h`.
 - `simulador/` y `web/`: la página. El simulador es `lib/monito` compilado a WebAssembly.
 - `pruebas/`: pruebas sin placa.
 - `.github/workflows/publicar.yml`: compila y prueba cada cambio; `main` se publica en Pages.
 
 ```bash
 pip install platformio==6.2.0
-FW_VERSION=dev pio run        # compila el firmware
+FW_VERSION=dev pio run        # compila el firmware de las dos placas
 scripts/build_wasm.sh         # compila el simulador (necesita clang y lld)
 scripts/pruebas.sh            # pruebas
 scripts/build_site.sh         # arma la página en _site/

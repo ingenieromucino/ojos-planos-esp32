@@ -1,5 +1,6 @@
 // Generado por tools/generar_fuentes.py a partir de Fredoka (SIL OFL 1.1). No editar.
 #include "fuentes.h"
+#ifndef MONITO_REDONDO
 namespace monito {
 static const uint8_t kFontHoraData[] = {
 0,0,106,222,255,255,255,255,255,255,255,255,255,255,255,255,255,254,218,113,0,0,0,0,44,255,255,255,255,255,255,255,
@@ -1740,3 +1741,4 @@ static const Glyph kFontChicaGlyphs[] = {{32,0,4,0,0,0,4},
 {252,5871,9,11,0,-11,9}};
 const Font kFontChica = {kFontChicaData, kFontChicaGlyphs, 112};
 }  // namespace monito
+#endif

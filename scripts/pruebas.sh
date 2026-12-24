@@ -11,8 +11,9 @@ rm -rf .cache/improv && mkdir .cache/improv && tar xzf "$TGZ" -C .cache/improv -
 sed -i -E 's#(from "\./[a-z/-]+)"#\1.js"#' .cache/improv/dist/util/*.js .cache/improv/dist/serial.js; sed -i 's/\.js\.js/.js/' .cache/improv/dist/serial.js
 echo '{"type":"module"}' > .cache/improv/dist/package.json
 g++ -std=gnu++17 -O1 -w -DFW_VERSION='"1.2.3"' -Ipruebas/falsos -Ilib/monito/src -I"$L/Improv/src" -I"$L/ArduinoJson/src" \
-  -o .cache/red_falsa pruebas/red_falsa.cpp src/red.cpp "$L/Improv/src/improv.cpp" -pthread &
-[ -f web/monito.wasm ] || scripts/build_wasm.sh
+  -o .cache/red_falsa pruebas/red_falsa.cpp src/comun/red.cpp "$L/Improv/src/improv.cpp" -pthread &
+{ [ -f web/monito.wasm ] && [ -f web/monito-redondo.wasm ]; } || scripts/build_wasm.sh
 node pruebas/monito.mjs
+node pruebas/touch.mjs
 wait $!
 node pruebas/improv.mjs .cache/red_falsa "$PWD/.cache/improv/dist/serial.js"

@@ -2,40 +2,17 @@
 #include <Preferences.h>
 #include <monito.h>
 
-#include "bateria.h"
-#include "board.h"
 #include "nombre.h"
+#include "placa.h"
 #include "red.h"
-#include "sensor.h"
 
-static Display lcd;
+constexpr int PIN_BOOT = 0;  // el mismo en las dos placas
 static monito::App app;
 static uint16_t* framebuffer = nullptr;
 static bool newborn = false;
 
-// Luz de la pantalla: de dia, encendida directo como en el demo; el PWM solo se
-// usa para atenuarla de noche.
-constexpr int BL_CHANNEL = 0;
-static void setLight(int level) {
-  static bool pwm = false;
-  if (level >= 255) {
-    if (pwm) ledcDetachPin(PIN_LCD_BL);
-    pwm = false;
-    pinMode(PIN_LCD_BL, OUTPUT);
-    digitalWrite(PIN_LCD_BL, HIGH);
-    return;
-  }
-  if (!pwm) {
-    ledcSetup(BL_CHANNEL, 10000, 8);
-    ledcWrite(BL_CHANNEL, level);
-    ledcAttachPin(PIN_LCD_BL, BL_CHANNEL);
-    pwm = true;
-  }
-  ledcWrite(BL_CHANNEL, level);
-}
-
 void setup() {
-  setLight(255);  // lo primero: si hay luz, el programa arranco
+  placa::light(255);  // lo primero: si hay luz, el programa arranco
   Serial.setTxBufferSize(2048);
   Serial.setRxBufferSize(1024);
   Serial.begin(115200);
@@ -43,22 +20,13 @@ void setup() {
   Serial.printf("Monito %s, motivo de reinicio %d, PSRAM %u\n", FW_VERSION, int(esp_reset_reason()), ESP.getPsramSize());
 
   pinMode(PIN_BOOT, INPUT_PULLUP);
-  pinMode(PIN_SD_CS, OUTPUT);  // microSD fuera del bus compartido
-  digitalWrite(PIN_SD_CS, HIGH);
+  placa::begin();
 
-  const bool lcdOk = lcd.gfx().begin();
-  // Franjas de prueba al encender: rojo, verde, azul y blanco, de izquierda a derecha
-  const uint16_t bars[] = {0xF800, 0x07E0, 0x001F, 0xFFFF};
-  for (int i = 0; i < 4; i++) lcd.gfx().fillRect(i * 80, 0, 80, 240, bars[i]);
-  Serial.printf("Pantalla iniciada: %d, sensor de movimiento: %d\n", lcdOk, sensor::begin());
-  delay(1200);
-
-  const size_t bytes = monito::W * monito::H * sizeof(uint16_t);
+  const size_t bytes = monito::PW * monito::PH * sizeof(uint16_t);
   framebuffer = static_cast<uint16_t*>(heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM));
   if (!framebuffer) framebuffer = static_cast<uint16_t*>(malloc(bytes));
   if (!framebuffer) {
-    lcd.gfx().setCursor(10, 10);
-    lcd.gfx().println("Error: sin memoria PSRAM");
+    placa::fail("Error: sin memoria PSRAM");
   } else {
     app.begin(framebuffer, esp_random());
     Preferences p;
@@ -69,6 +37,7 @@ void setup() {
       s.costume = p.getUChar("disfraz", 0);
       s.birthday = {p.getUChar("cumpleMes", 0), p.getUChar("cumpleDia", 0)};
       s.event = {p.getUChar("cuentaMes", 0), p.getUChar("cuentaDia", 0)};
+      s.volume = p.getUChar("volumen", s.volume);
       app.setSettings(s);
       p.end();
     }
@@ -83,7 +52,6 @@ void setup() {
       Serial.printf("Nombre: %s%s\n", name, newborn ? " (acaba de nacer)" : "");
     }
   }
-  bateria::begin();
   red::begin();
 }
 
@@ -100,13 +68,19 @@ void loop() {
     app.setWifi(red::wifi());
   }
   static uint32_t nextBattery = 0;
+  static int millivolts = 0;
   if (int32_t(start - nextBattery) >= 0) {
     nextBattery = start + 2000;
-    app.setBattery(bateria::millivolts());
+    app.setBattery(millivolts = placa::millivolts());
   }
   app.button(digitalRead(PIN_BOOT) == LOW, start);
   static float gx = 0, gy = 0, gz = 0;
-  if (sensor::read(gx, gy, gz)) app.motion(gx, gy, gz, start);
+  if (placa::gravity(gx, gy, gz)) app.motion(gx, gy, gz, start);
+  bool down = false;
+  int x = 0, y = 0;
+  if (placa::finger(down, x, y)) app.touch(down, x, y, start);
+  const monito::Sound sound = app.takeSound();
+  if (sound != monito::Sound::NADA) placa::sound(sound, app.settings().volume);
 
   static monito::Settings settings = app.settings();
   static uint32_t changedAt = 0;
@@ -122,6 +96,7 @@ void loop() {
       p.putUChar("cumpleDia", settings.birthday.day);
       p.putUChar("cuentaMes", settings.event.month);
       p.putUChar("cuentaDia", settings.event.day);
+      p.putUChar("volumen", settings.volume);
       p.end();
     }
   }
@@ -139,15 +114,12 @@ void loop() {
 
   // Se dibuja en memoria y se manda solo la zona que cambio: asi no parpadea
   const monito::Rect r = app.frame(start);
-  if (!r.empty()) {
-    if (app.flipped()) lcd.pushFlipped(framebuffer, monito::W, monito::H, r.x0, r.y0, r.x1, r.y1);
-    else lcd.push(framebuffer, monito::W, r.x0, r.y0, r.x1, r.y1);
-  }
+  if (!r.empty()) placa::show(framebuffer, r, app.flipped());
 
   const int goal = app.brightness();
   if (light != goal) {
     light += light < goal ? min(4, goal - light) : -min(4, light - goal);
-    setLight(light);
+    placa::light(light);
   }
 
   // Señal de vida para Logs & Console en la pagina
@@ -155,7 +127,7 @@ void loop() {
   frames++;
   if (start - report >= 5000) {
     Serial.printf("Vivo: %u cuadros en %u ms, luz %d, memoria %u, pila %d mV (%d%%), movimiento %.2f %.2f %.2f\n", frames, start - report, light,
-                  ESP.getFreeHeap(), bateria::millivolts(), app.battery(), gx, gy, gz);
+                  ESP.getFreeHeap(), millivolts, app.battery(), gx, gy, gz);
     frames = 0;
     report = start;
   }

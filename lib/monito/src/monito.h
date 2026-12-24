@@ -2,12 +2,15 @@
 // La placa y el simulador de la pagina usan exactamente este codigo.
 #pragma once
 #include "lienzo.h"
+#include "sonido.h"
 
 namespace monito {
 
 enum Emotion : uint8_t { NORMAL, FELIZ, SORPRENDIDO, ENOJADO, SUENO, EMOTION_COUNT,
                          MAREADO = EMOTION_COUNT };  // MAREADO solo sale al sacudirlo, no con el boton
-enum Screen : uint8_t { CARA, TABLERO, POMODORO, RECORDATORIOS, OJOS, DISFRAZ, CUMPLE, CUENTA, PILA, SCREEN_COUNT };
+enum Screen : uint8_t { CARA, TABLERO, POMODORO, RECORDATORIOS, OJOS, DISFRAZ, CUMPLE, CUENTA, PILA, SONIDO, SCREEN_COUNT };
+// La placa sin bocina no tiene la pantalla de sonido, que por eso va al final
+constexpr int SCREENS = ROUND ? SCREEN_COUNT : SONIDO;
 enum class Costume : uint8_t { NINGUNO, NAVIDAD, ANO_NUEVO, AMOR, PATRIAS, MUERTOS, CUMPLE, COUNT };
 constexpr int EYE_COLORS = 7;
 enum class Phase : uint8_t { LISTO, TRABAJO, DESCANSO };
@@ -27,6 +30,7 @@ struct Settings {
   uint8_t eyes = 0;
   uint8_t costume = 0;  // 0 = segun la fecha; si no, 1 + Costume
   Date birthday, event;
+  uint8_t volume = 2;  // 0 = sin sonido, hasta 3
 };
 struct Weather {
   bool valid = false;
@@ -69,6 +73,11 @@ class App {
   void setName(const char* name, bool newborn);
   bool greeting() const { return greetUntil_ && int32_t(greetUntil_ - now_) > 0; }
   void button(bool pressed, uint32_t ms);  // llamar seguido con el estado de BOOT
+  // Dedo en la pantalla, en pixeles; opcional. Llamar seguido, tambien cuando ya no hay dedo.
+  // Deslizar cambia de pantalla; en la cara: acariciar, tocar un ojo o dejar el dedo quieto.
+  void touch(bool down, int px, int py, uint32_t ms);
+  // Lo que hay que sonar desde la ultima vez que se pregunto
+  Sound takeSound() { const Sound s = sound_; sound_ = Sound::NADA; return s; }
   // Hacia donde jala la gravedad vista desde la pantalla, en g: x derecha, y abajo,
   // z hacia quien la mira. De pie: (0,1,0); acostada boca arriba: (0,0,-1).
   // Es opcional: sin sensor nunca se llama y todo lo demas funciona igual.
@@ -102,7 +111,15 @@ class App {
 
  private:
   float random(float lo, float hi);
-  void react(Emotion e, uint32_t ms) { reacting_ = true, reaction_ = e, reactUntil_ = now_ + ms; }
+  void react(Emotion e, uint32_t ms) {
+    if (!reacting_ || reaction_ != e) play(soundOf(e));
+    reacting_ = true, reaction_ = e, reactUntil_ = now_ + ms;
+  }
+  static Sound soundOf(Emotion e);
+  void play(Sound s);
+  void step(int dir);  // siguiente o anterior: pantalla, mes o dia
+  void tap(float x, float y);
+  Rect drawSound();
   void stepFace(float dt);
   Rect drawFace();
   void drawEye(int side, float cx, float cy);
@@ -116,7 +133,7 @@ class App {
   void stepReminders();
   void drawReminderIcon(int kind, float cx, float cy, Color ink);
   Rect drawReminders();
-  void shortPress();
+  void shortPress() { step(1); }
   void longPress();
   Date& slot() { return screen_ == CUMPLE ? set_.birthday : set_.event; }
   Rect drawDate();
@@ -137,6 +154,14 @@ class App {
 
   bool raw_ = false, pressed_ = false, longDone_ = false;
   uint32_t rawSince_ = 0, pressedAt_ = 0;
+
+  Sound sound_ = Sound::NADA;
+  bool finger_ = false, held_ = false, petting_ = false;
+  float fromX_ = 0, fromY_ = 0, fingerX_ = 0, fingerY_ = 0, path_ = 0;
+  uint32_t fingerAt_ = 0, purrAt_ = 0;
+  int pokedSide_ = 0, pokes_ = 0;  // ojo picado: -1 izquierdo, 1 derecho
+  uint32_t pokedAt_ = 0;
+  int soundKey_ = -1;
 
   Pose pose_{}, speed_{};
   Color skin_{};

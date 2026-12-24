@@ -2,8 +2,8 @@
 #include "monito.h"
 using namespace monito;
 
-static uint16_t fb[W * H];
-static uint32_t rgba[W * H];
+static uint16_t fb[PW * PH];
+static uint32_t rgba[PW * PH];
 static App app;
 static Weather last;
 static int year = 2026;
@@ -41,6 +41,16 @@ API void pila(int mv) { app.setBattery(0), app.setBattery(mv); }
 API void pilaSigue(int mv) { app.setBattery(mv); }
 API int porcentaje() { return app.battery(); }
 API int pilaBaja() { return app.batteryLow(); }
+API void tocar(int down, int x, int y, uint32_t ms) { app.touch(down, x, y, ms); }
+API int ancho() { return PW; }
+API int alto() { return PH; }
+API int volumen() { return app.settings().volume; }
+API int sonido() { return int(app.takeSound()); }
+static Voz voz;
+static int16_t audio[1600];
+API int decir(int s) { voz.play(Sound(s)); return voz.busy(); }
+API int16_t* oir() { voz.render(audio, 1600); return audio; }  // 0.1 s a 16 kHz
+API int hablando() { return voz.busy(); }
 API int volteado() { return app.flipped(); }
 API int pantalla() { return app.screen(); }
 API int emocion() { return app.emotion(); }
@@ -69,8 +79,8 @@ API uint32_t* cuadro(uint32_t ms) {
   const Rect r = app.frame(ms);
   for (int y = r.y0; y < r.y1; y++)
     for (int x = r.x0; x < r.x1; x++) {
-      const uint32_t p = fb[y * W + x], R = p >> 11, G = (p >> 5) & 63, B = p & 31;
-      rgba[y * W + x] = 0xFF000000u | (B << 3 | B >> 2) << 16 | (G << 2 | G >> 4) << 8 | (R << 3 | R >> 2);
+      const uint32_t p = fb[y * PW + x], R = p >> 11, G = (p >> 5) & 63, B = p & 31;
+      rgba[y * PW + x] = 0xFF000000u | (B << 3 | B >> 2) << 16 | (G << 2 | G >> 4) << 8 | (R << 3 | R >> 2);
     }
   return rgba;
 }
