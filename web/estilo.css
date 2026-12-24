@@ -16,20 +16,17 @@ a { color: inherit; }
 :focus-visible { outline: 3px solid var(--tinta); outline-offset: 3px; }
 .oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-.hero { background: var(--piel); transition: background .5s; padding: clamp(1.5rem, 5vw, 4rem) clamp(1rem, 5vw, 4rem);
+.hero { background: var(--piel); padding: clamp(1.5rem, 5vw, 4rem) clamp(1rem, 5vw, 4rem);
   display: grid; gap: 2.5rem clamp(2rem, 5vw, 5rem); align-items: center; }
 .intro { display: grid; gap: 1.25rem; justify-items: start; }
 .intro p { font-size: 1.2rem; max-width: 38ch; }
 @media (min-width: 60rem) { .hero { grid-template-columns: 1fr minmax(0, 32rem); justify-content: center; } }
-.hero.oscuro { color: var(--papel); }
-.hero.oscuro :focus-visible { outline-color: var(--papel); }
 
 button { font: inherit; color: inherit; cursor: pointer; }
 .boton { display: inline-block; background: var(--tinta); color: var(--papel); border: 0; border-radius: 999px;
   padding: .8rem 1.6rem; font-weight: 600; text-decoration: none; }
 .boton:hover { background: #3d3158; }
 .boton.grande { font-size: 1.35rem; padding: 1rem 2.6rem; }
-.hero.oscuro .boton { background: var(--papel); color: var(--tinta); }
 
 .simulador { display: grid; gap: 1rem; min-width: 0; }
 .placa { background: #15111f; border-radius: 26px; padding: 14px; }
@@ -44,7 +41,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .opciones { flex-direction: column; gap: .75rem; }
 .opciones button { min-height: 44px; padding: .35rem 1rem; border-radius: 999px; border: 2px solid currentColor; background: transparent; }
 .opciones button[aria-pressed=true] { background: var(--tinta); border-color: var(--tinta); color: var(--papel); }
-.hero.oscuro .opciones button[aria-pressed=true] { background: var(--papel); border-color: var(--papel); color: var(--tinta); }
 .disfraz { display: flex; gap: .6rem; align-items: center; }
 .disfraz select { font: inherit; color: inherit; min-height: 44px; padding: .35rem 1rem; border-radius: 999px; border: 2px solid currentColor; background: transparent; }
 .disfraz option { color: var(--tinta); background: var(--papel); }

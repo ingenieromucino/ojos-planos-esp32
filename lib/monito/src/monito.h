@@ -57,6 +57,10 @@ class App {
   void setClock(const Clock& c) { clock_ = c; }
   void setWeather(const Weather& w) { weather_ = w; }
   void setWifi(Wifi w) { wifi_ = w; }
+  // Voltaje de la pila en milivolts; menos de 2.8 V = no hay pila. Llamar cada 2 s.
+  void setBattery(int millivolts);
+  int battery() const { return percent_; }  // 0 a 100; -1 = sin pila
+  bool batteryLow() const { return low_; }
   void button(bool pressed, uint32_t ms);  // llamar seguido con el estado de BOOT
   // Hacia donde jala la gravedad vista desde la pantalla, en g: x derecha, y abajo,
   // z hacia quien la mira. De pie: (0,1,0); acostada boca arriba: (0,0,-1).
@@ -66,7 +70,10 @@ class App {
   Rect frame(uint32_t ms);
 
   bool night() const { return clock_.valid && (clock_.hour >= 23 || clock_.hour < 7); }
-  uint8_t brightness() const { return !alerting_ && (night() || faceDown_) ? 20 : 255; }
+  uint8_t brightness() const {
+    if (!alerting_ && (night() || faceDown_)) return 20;
+    return low_ ? 110 : 255;  // con poca pila baja la luz para que dure mas
+  }
   Screen screen() const { return screen_; }
   Emotion emotion() const { return reacting_ ? reaction_ : screen_ == OJOS || screen_ == DISFRAZ ? NORMAL : sleeping_ || faceDown_ ? SUENO : emotion_; }
   void setScreen(Screen s) { screen_ = s, redraw_ = true, edit_ = 0, touchedAt_ = now_; }
@@ -104,6 +111,7 @@ class App {
   void longPress();
   Date& slot() { return screen_ == CUMPLE ? set_.birthday : set_.event; }
   Rect drawDate();
+  void drawBattery(int x, int y, Color ink);
   void drawCostumeBack();
   void drawCake();
   void heart(float cx, float cy, float r, Color c, float alpha = 1);
@@ -155,6 +163,10 @@ class App {
   int dateKey_ = -1;
   int kind_ = 2, remindersKey_ = -1;
   uint32_t remindAt_ = 0;
+
+  float millivolts_ = 0;
+  int percent_ = -1;
+  bool low_ = false;
 
   char boardKey_[96] = {};
 };

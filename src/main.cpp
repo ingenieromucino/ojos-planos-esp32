@@ -2,6 +2,7 @@
 #include <Preferences.h>
 #include <monito.h>
 
+#include "bateria.h"
 #include "board.h"
 #include "red.h"
 #include "sensor.h"
@@ -70,6 +71,7 @@ void setup() {
       p.end();
     }
   }
+  bateria::begin();
   red::begin();
 }
 
@@ -84,6 +86,11 @@ void loop() {
     app.setClock(red::clock());
     app.setWeather(red::weather());
     app.setWifi(red::wifi());
+  }
+  static uint32_t nextBattery = 0;
+  if (int32_t(start - nextBattery) >= 0) {
+    nextBattery = start + 2000;
+    app.setBattery(bateria::millivolts());
   }
   app.button(digitalRead(PIN_BOOT) == LOW, start);
   static float gx = 0, gy = 0, gz = 0;
@@ -123,8 +130,8 @@ void loop() {
   static uint32_t frames = 0, report = 0;
   frames++;
   if (start - report >= 5000) {
-    Serial.printf("Vivo: %u cuadros en %u ms, luz %d, memoria %u, movimiento %.2f %.2f %.2f\n", frames, start - report, light,
-                  ESP.getFreeHeap(), gx, gy, gz);
+    Serial.printf("Vivo: %u cuadros en %u ms, luz %d, memoria %u, pila %d mV (%d%%), movimiento %.2f %.2f %.2f\n", frames, start - report, light,
+                  ESP.getFreeHeap(), bateria::millivolts(), app.battery(), gx, gy, gz);
     frames = 0;
     report = start;
   }

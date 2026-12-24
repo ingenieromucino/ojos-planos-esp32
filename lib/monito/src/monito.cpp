@@ -237,14 +237,51 @@ Rect App::frame(uint32_t ms) {
 }
 
 // ---------- animacion ----------
+// ---------- pila ----------
+void App::setBattery(int millivolts) {
+  if (millivolts < 2800) {
+    percent_ = -1;
+    low_ = false;
+    millivolts_ = 0;
+    return;
+  }
+  // El voltaje brinca con el WiFi y la luz: se promedia unos 20 s
+  const bool first = percent_ < 0;
+  millivolts_ = first ? millivolts : millivolts_ + (millivolts - millivolts_) * 0.1f;
+  // Descarga tipica de una celda LiPo de 3.7 V; es aproximado
+  static constexpr struct { float mv, percent; } CURVE[] = {
+      {3300, 0}, {3500, 6}, {3600, 14}, {3700, 32}, {3750, 45}, {3800, 55}, {3900, 71}, {4000, 84}, {4150, 100}};
+  constexpr int N = sizeof(CURVE) / sizeof(CURVE[0]);
+  float p = millivolts_ <= CURVE[0].mv ? 0 : 100;
+  for (int i = 1; i < N; i++)
+    if (millivolts_ > CURVE[i - 1].mv && millivolts_ <= CURVE[i].mv)
+      p = mix(CURVE[i - 1].percent, CURVE[i].percent, (millivolts_ - CURVE[i - 1].mv) / (CURVE[i].mv - CURVE[i - 1].mv));
+  const float change = p - percent_;
+  if (first || change > 1.5f || change < -1.5f) percent_ = int(p + 0.5f);  // que el numero no baile
+  low_ = percent_ <= (low_ ? 22 : 15);
+}
+
+void App::drawBattery(int x, int y, Color ink) {
+  const Color level = low_ ? hex(0xEC5B4B) : hex(0x3FAF6C);
+  canvas.roundRect(x, y, 26, 13, 4, ink);
+  canvas.roundRect(x + 26, y + 4, 3, 5, 1, ink);
+  canvas.roundRect(x + 2, y + 2, 22, 9, 2, ink.r + ink.g + ink.b > 380 ? INK : CREAM);
+  canvas.roundRect(x + 3, y + 3, maxv(percent_ * 0.2f, 2.0f), 7, 1, level);
+  Text t;
+  t.add(percent_).add("%");
+  canvas.text(kFontChica, x + 34, y + 12, t.s, ink);
+}
+
 void App::stepFace(float dt) {
   const Emotion e = emotion();
   const Look& goal = LOOKS[e];
+  Pose target = goal.pose;
+  if (low_ && e == NORMAL && screen_ == CARA) target.lid = 0.4f, target.mouthCurve = -3;  // cansado
 
   // Resortes: rebotan un poco al cambiar de emocion. Pasos cortos para que sean estables.
   float* x = reinterpret_cast<float*>(&pose_);
   float* v = reinterpret_cast<float*>(&speed_);
-  const float* g = reinterpret_cast<const float*>(&goal.pose);
+  const float* g = reinterpret_cast<const float*>(&target);
   for (int k = 0; k < 4; k++)
     for (int i = 0; i < POSE_FIELDS; i++) {
       v[i] += ((g[i] - x[i]) * 210 - v[i] * 19) * dt / 4;
@@ -568,6 +605,11 @@ Rect App::drawFace() {
     canvas.roundRect(20, 231, maxv(280 * clampv(1 - left, 0.0f, 1.0f), 5.0f), 5, 2.5f, line);
   }
 
+  if (low_ && screen_ != OJOS && screen_ != DISFRAZ) {
+    canvas.roundRect(6, 6, 82, 23, 11, INK);
+    drawBattery(14, 11, CREAM);
+  }
+
   const Rect drawn = canvas.touched;
   Rect dirty = cleaned;
   dirty.add(drawn);
@@ -643,7 +685,7 @@ Rect App::drawBoard() {
   if (weather_.valid) card_ = cards[now_ / 6000 % count];
   key.add(" ").add(int(card_));
   const bool party = clock_.valid && set_.birthday.month && daysTo(set_.birthday) == 0 && now_ / 5000 % 2;
-  key.add(party ? "F" : "");
+  key.add(party ? "F" : "").add(" ").add(percent_).add(low_ ? "B" : "");
   bool same = !redraw_;
   for (int i = 0; i <= key.n; i++) {
     if (boardKey_[i] != key.s[i]) same = false;
@@ -730,6 +772,7 @@ Rect App::drawBoard() {
     canvas.text(kFontTexto, 30, 189, title, CREAM);
     canvas.text(kFontChica, 30, 214, hint, CREAM, 0.85f);
   }
+  if (percent_ >= 0) drawBattery(10, 7, ink);
   // Punto rojo: el WiFi se cayo (hora y clima pueden estar viejos)
   if (wifi_ != Wifi::CONECTADO) canvas.ellipse(306, 14, 5, 5, hex(0xEC5B4B));
   return canvas.touched;

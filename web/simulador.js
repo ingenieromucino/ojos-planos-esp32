@@ -1,6 +1,5 @@
 // El simulador corre el mismo codigo C++ de la placa, compilado a WebAssembly.
 const $ = (s) => document.querySelector(s);
-const PIEL = ["#35B5A4", "#FFC043", "#A993EC", "#EC5B4B", "#3A4A82", "#9CC56B"];
 const URL_CLIMA = "https://api.open-meteo.com/v1/forecast?latitude=20.7236&longitude=-103.3848" +
   "&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code" +
   "&timezone=America%2FMexico_City&forecast_days=2";
@@ -13,7 +12,7 @@ async function iniciar() {
   if (!respuesta.ok) throw new Error("monito.wasm: " + respuesta.status);
   const { instance } = await WebAssembly.instantiate(await respuesta.arrayBuffer(), {});
   const m = instance.exports;
-  const lienzo = $("#pantalla"), ctx = lienzo.getContext("2d"), boot = $("#boot"), hero = $("#hero");
+  const lienzo = $("#pantalla"), ctx = lienzo.getContext("2d"), boot = $("#boot");
   m.iniciar(crypto.getRandomValues(new Uint32Array(1))[0]);
   m.wifi(2);
   m.clima(1, 24, 28, 12, 10, 2, 1);
@@ -36,6 +35,8 @@ async function iniciar() {
   setInterval(reloj, 1000);
 
   $("#disfraz").addEventListener("change", (e) => { m.disfraz(+e.target.value); m.ponerPantalla(0); });
+
+  $("#pila").addEventListener("change", (e) => { m.pila(+e.target.value); m.ponerPantalla(+e.target.value > 3600 ? 1 : 0); });
 
   const soltar = () => { abajo = false; };
   boot.addEventListener("pointerdown", (e) => { boot.setPointerCapture(e.pointerId); abajo = true; });
@@ -76,9 +77,7 @@ async function iniciar() {
       $("#disfraz").value = m.disfrazElegido();
       document.querySelectorAll("[data-pantalla]").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.pantalla === m.pantalla()));
       document.querySelectorAll("[data-emocion]").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.emocion === m.emocion()));
-      hero.style.background = PIEL[m.emocion()];
-      hero.classList.toggle("oscuro", m.emocion() === 4);
-      lienzo.style.filter = m.brillo() < 100 ? "brightness(.62)" : "";
+      lienzo.style.filter = m.brillo() < 100 ? "brightness(.62)" : m.brillo() < 200 ? "brightness(.8)" : "";
     }
     requestAnimationFrame(cuadro);
   }

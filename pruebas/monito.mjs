@@ -173,12 +173,29 @@ console.log("ok   de noche la emocion elegida dura 30 s y vuelve el sueño");
   console.log("ok   disfraz, cumpleaños y cuenta regresiva se eligen con BOOT");
 }
 
+// Pila
+{
+  const m = await make();
+  m.iniciar(3), m.reloj(1, 12, 0, 4, 5, 5);
+  assert.equal(m.porcentaje(), -1); m.pilaSigue(150); assert.equal(m.porcentaje(), -1); assert.equal(m.brillo(), 255);
+  let before = 101;
+  for (let mv = 4250; mv >= 3200; mv -= 10) { m.pila(mv); assert.ok(m.porcentaje() <= before && m.porcentaje() >= 0); before = m.porcentaje(); }
+  assert.equal(before, 0); m.pila(4200); assert.equal(m.porcentaje(), 100);
+  m.pila(3800); for (let i = 0; i < 200; i++) { m.pilaSigue(3800 + (i % 2 ? 40 : -40)); assert.ok(Math.abs(m.porcentaje() - 55) <= 3); }
+  m.pila(3560); assert.equal(m.pilaBaja(), 1); assert.equal(m.brillo(), 110);
+  m.pilaSigue(3640); assert.equal(m.pilaBaja(), 1);  // un brinco no quita el aviso
+  for (let i = 0; i < 60; i++) m.pilaSigue(4000);    // al cargar si
+  assert.equal(m.pilaBaja(), 0); assert.equal(m.brillo(), 255);
+  m.pila(3560); m.reloj(1, 23, 30, 4, 5, 5); assert.equal(m.brillo(), 20);
+  console.log("ok   pila: porcentaje, aviso de pila baja y sin pila");
+}
+
 // Dibujar solo lo que cambia debe dar lo mismo que redibujar todo (sin rastros)
 const a = await make(), b = await make();
 for (const x of [a, b]) x.iniciar(99), x.wifi(2), x.reloj(1, 12, 0, 3, 23, 12);
 for (let i = 0, ms = 1; i < 2500; i++, ms += 16) {
   if (i % 400 === 399) for (const x of [a, b]) x.ponerEmocion(((i / 400) | 0) % 5);
-  if (i % 250 === 0) for (const x of [a, b]) x.disfraz((i / 250) % 7);
+  if (i % 250 === 0) for (const x of [a, b]) x.disfraz((i / 250) % 7), x.pila(i % 500 ? 3560 : 4000);
   b.ponerPantalla(0);
   if (i > 1500 && i < 1600) for (const x of [a, b]) x.mover(Math.sin(i / 2) * 2, 1, 0, ms);
   const pa = a.cuadro(ms), pb = b.cuadro(ms);
