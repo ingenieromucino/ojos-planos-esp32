@@ -6,12 +6,13 @@ static uint16_t fb[W * H];
 static uint32_t rgba[W * H];
 static App app;
 static Weather last;
+static int year = 2026;
 #define API extern "C" __attribute__((visibility("default")))
 
 API void iniciar(uint32_t seed) { app.begin(fb, seed); }
 API void reloj(int valid, int h, int m, int wd, int d, int mo) {
   Clock c;
-  c.valid = valid, c.hour = h, c.minute = m, c.weekday = wd, c.day = d, c.month = mo;
+  c.valid = valid, c.hour = h, c.minute = m, c.weekday = wd, c.day = d, c.month = mo, c.year = year;
   app.setClock(c);
 }
 API void clima(int valid, int t, int hi, int lo, int rain, int code, int day) {
@@ -30,7 +31,16 @@ API void mover(float x, float y, float z, uint32_t ms) { app.motion(x, y, z, ms)
 API int pantalla() { return app.screen(); }
 API int emocion() { return app.emotion(); }
 API float miradaX() { return app.lookX(); }
-API void disfraz(int c) { app.forceCostume(c); }
+API void anio(int y) { year = y; }  // llamar antes de reloj()
+API void disfraz(int c) {  // -1 = segun la fecha
+  Settings s = app.settings();
+  s.costume = c + 1;
+  app.setSettings(s);
+}
+API int disfrazElegido() { return app.settings().costume - 1; }
+API int cumple() { return app.settings().birthday.month * 100 + app.settings().birthday.day; }
+API int faltan() { return app.daysTo(app.settings().event); }
+API int cuenta() { return app.settings().event.month * 100 + app.settings().event.day; }
 API int disfrazHoy() { return int(app.costume()); }
 API int ojos() { return app.eyeColor(); }
 API int recordar() { return app.reminders(); }

@@ -19,8 +19,7 @@ assert.equal(e.pantalla(), 2);
 run(150, 1); run(100);
 assert.equal(e.pantalla(), 3);
 run(150, 1); run(100);
-assert.equal(e.pantalla(), 4);
-run(150, 1); run(100);
+for (const want of [4, 5, 6, 7]) { assert.equal(e.pantalla(), want); run(150, 1); run(100); }
 assert.equal(e.pantalla(), 0);
 run(16, 1); run(200);
 assert.equal(e.pantalla(), 0);
@@ -146,12 +145,40 @@ console.log("ok   de noche la emocion elegida dura 30 s y vuelve el sueño");
   console.log("ok   disfraces en sus fechas y siete colores de ojos");
 }
 
+// Disfraz elegido, cumpleaños y cuenta regresiva, todo con BOOT
+{
+  const m = await make();
+  m.iniciar(3), m.wifi(2), m.anio(2026), m.reloj(1, 12, 0, 4, 24, 12);
+  let t = 1000;
+  const go = (ms, down = 0) => { for (const end = t + ms; t < end; t += 16) { m.boton(down, t); m.cuadro(t); } };
+  const hold = () => { go(1100, 1); go(100); }, tap = () => { go(80, 1); go(80); };
+  m.ponerPantalla(5);
+  for (const want of [0, 1, 2, 3, 4, 5, 6, -1]) { hold(); assert.equal(m.disfrazElegido(), want); }
+  assert.equal(m.disfrazHoy(), 1);
+  const pick = (months, days) => { hold(); for (let i = 0; i < months; i++) tap(); hold(); for (let i = 0; i < days; i++) tap(); hold(); };
+  m.ponerPantalla(6); pick(2, 28);  // diciembre -> quitar -> enero; dia 1 -> 29
+  assert.equal(m.cumple(), 129); assert.equal(m.pantalla(), 6);
+  m.reloj(1, 12, 0, 4, 28, 1); assert.equal(m.disfrazHoy(), 0);
+  m.reloj(1, 12, 0, 5, 29, 1); assert.equal(m.disfrazHoy(), 6);
+  hold(); hold(); hold(); assert.equal(m.cumple(), 129);      // guardar sin cambios
+  hold(); tap(); go(31000); assert.equal(m.cumple(), 129);     // abandonar no guarda
+  assert.equal(m.pantalla(), 0);                               // y regresa sola
+  m.ponerPantalla(6); hold(); for (let i = 0; i < 12; i++) tap(); hold(); assert.equal(m.cumple(), 0);  // quitar
+  m.ponerPantalla(7); pick(1, 28); assert.equal(m.cuenta(), 229);
+  m.reloj(1, 12, 0, 6, 27, 2); assert.equal(m.faltan(), 1);    // 2026 no es bisiesto: cuenta al 28
+  m.anio(2028); m.reloj(1, 12, 0, 1, 28, 2); assert.equal(m.faltan(), 1);
+  m.reloj(1, 12, 0, 1, 1, 3); assert.equal(m.faltan(), 364);
+  go(40000); assert.equal(m.pantalla(), 7);                    // la cuenta si se queda puesta
+  m.ponerPantalla(3); hold(); go(20000); assert.equal(m.avisando(), 0);  // sin aviso hasta que toque
+  console.log("ok   disfraz, cumpleaños y cuenta regresiva se eligen con BOOT");
+}
+
 // Dibujar solo lo que cambia debe dar lo mismo que redibujar todo (sin rastros)
 const a = await make(), b = await make();
 for (const x of [a, b]) x.iniciar(99), x.wifi(2), x.reloj(1, 12, 0, 3, 23, 12);
 for (let i = 0, ms = 1; i < 2500; i++, ms += 16) {
   if (i % 400 === 399) for (const x of [a, b]) x.ponerEmocion(((i / 400) | 0) % 5);
-  if (i % 250 === 0) for (const x of [a, b]) x.disfraz((i / 250) % 6);
+  if (i % 250 === 0) for (const x of [a, b]) x.disfraz((i / 250) % 7);
   b.ponerPantalla(0);
   if (i > 1500 && i < 1600) for (const x of [a, b]) x.mover(Math.sin(i / 2) * 2, 1, 0, ms);
   const pa = a.cuadro(ms), pb = b.cuadro(ms);

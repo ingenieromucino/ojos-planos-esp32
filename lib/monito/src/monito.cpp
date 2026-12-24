@@ -92,26 +92,78 @@ void App::button(bool down, uint32_t ms) {
     pressedAt_ = rawSince_;
   } else if (!raw_ && pressed_) {
     pressed_ = false;
-    if (!longDone_) {
-      if (alerting_) alerting_ = false;  // el primer toque solo calla el aviso
-      else setScreen(Screen((screen_ + 1) % SCREEN_COUNT));
-    }
+    if (!longDone_) shortPress();
   }
   if (pressed_ && !longDone_ && ms - pressedAt_ >= 1000) {
     longDone_ = true;
-    if (alerting_) {
-      alerting_ = false;
-    } else if (screen_ == POMODORO) {
+    longPress();
+  }
+}
+
+static int monthDays(int month) {
+  return month == 2 ? 29 : month == 4 || month == 6 || month == 9 || month == 11 ? 30 : 31;
+}
+
+void App::setSettings(const Settings& s) {
+  set_ = s;
+  if (s.eyes >= EYE_COLORS) set_.eyes = 0;
+  if (s.costume > int(Costume::COUNT)) set_.costume = 0;
+  auto check = [](Date& d) {
+    if (d.month < 1 || d.month > 12 || d.day < 1 || d.day > monthDays(d.month)) d = Date();
+  };
+  check(set_.birthday), check(set_.event);
+  setReminders(s.reminders);
+}
+
+void App::shortPress() {
+  touchedAt_ = now_;
+  redraw_ = true;
+  if (alerting_) alerting_ = false;  // el primer toque solo calla el aviso
+  else if (edit_ == 1) draft_.month = (draft_.month + 1) % 13;  // despues de diciembre: sin fecha
+  else if (edit_ == 2) draft_.day = draft_.day % monthDays(draft_.month) + 1;
+  else setScreen(Screen((screen_ + 1) % SCREEN_COUNT));
+}
+
+void App::longPress() {
+  touchedAt_ = now_;
+  redraw_ = true;
+  if (alerting_) {
+    alerting_ = false;
+    return;
+  }
+  switch (screen_) {
+    case POMODORO:
       if (phase_ == Phase::LISTO) startPhase(Phase::TRABAJO, 25);
       else phase_ = Phase::LISTO;
-    } else if (screen_ == OJOS) {
-      eyeColor_ = (eyeColor_ + 1) % EYE_COLORS;
-    } else if (screen_ == RECORDATORIOS) {
-      setReminders(every_ == 0 ? 30 : every_ == 30 ? 60 : every_ == 60 ? 90 : 0);
-    } else {
+      break;
+    case RECORDATORIOS: {
+      const int every = set_.reminders;
+      setReminders(every == 0 ? 30 : every == 30 ? 60 : every == 60 ? 90 : 0);
+      break;
+    }
+    case OJOS:
+      set_.eyes = (set_.eyes + 1) % EYE_COLORS;
+      break;
+    case DISFRAZ:
+      set_.costume = (set_.costume + 1) % (int(Costume::COUNT) + 1);
+      break;
+    case CUMPLE:
+    case CUENTA:
+      if (edit_ == 0) {
+        draft_ = slot();
+        if (!draft_.month) draft_.month = clock_.valid ? clock_.month : 1, draft_.day = 1;
+        edit_ = 1;
+      } else if (edit_ == 1 && draft_.month) {
+        draft_.day = minv(int(draft_.day), monthDays(draft_.month));
+        edit_ = 2;
+      } else {
+        slot() = draft_.month ? draft_ : Date();
+        edit_ = 0;
+      }
+      break;
+    default:
       setEmotion(Emotion((emotion() + 1) % EMOTION_COUNT));
       if (screen_ != CARA) setScreen(CARA);  // para que se vea el cambio
-    }
   }
 }
 
@@ -167,6 +219,11 @@ Rect App::frame(uint32_t ms) {
     if (reaction_ == MAREADO) react(ENOJADO, 3000);  // se le pasa el mareo y reclama
   }
   stepFace(dt);
+  // Las pantallas de ajustes regresan solas al monito
+  if (now_ - touchedAt_ > 30000 && !pressed_ && !alerting_) {
+    if (edit_) edit_ = 0, redraw_ = true;
+    if (screen_ >= RECORDATORIOS && screen_ <= CUMPLE) setScreen(CARA);
+  }
   stepPomodoro();
   stepReminders();
   // Un aviso sale en cualquier pantalla. Si reacciona a un movimiento, se
@@ -174,8 +231,9 @@ Rect App::frame(uint32_t ms) {
   const Screen show = alerting_ ? alertScreen_ : reacting_ ? CARA : screen_;
   if (show != shown_) redraw_ = true;
   shown_ = show;
-  return show == CARA || show == OJOS ? drawFace() : show == TABLERO ? drawBoard()
-         : show == POMODORO ? drawPomodoro() : drawReminders();
+  return show == CARA || show == OJOS || show == DISFRAZ ? drawFace() : show == TABLERO ? drawBoard()
+         : show == POMODORO ? drawPomodoro()
+         : show == RECORDATORIOS ? drawReminders() : drawDate();
 }
 
 // ---------- animacion ----------
@@ -212,7 +270,7 @@ void App::stepFace(float dt) {
   }
   if (leaning_ && e != SUENO && e != MAREADO) goalX_ = leanX_, goalY_ = leanY_, lookWait_ = 0.4f;
   if (e == MAREADO) goalX_ = sine(spin_) * 0.6f, goalY_ = sine(spin_ + 0.25f) * 0.6f, lookWait_ = 0.4f;
-  if (screen_ == OJOS && !reacting_) goalX_ = goalY_ = 0, lookWait_ = 0.4f;
+  if ((screen_ == OJOS || screen_ == DISFRAZ) && !reacting_) goalX_ = goalY_ = 0, lookWait_ = 0.4f;
   spin_ += dt * 0.9f;
   if (spin_ >= 1) spin_ -= 1;
   const float f = minv(dt * (e == SUENO ? 4 : 17), 1.0f);
@@ -254,8 +312,9 @@ void App::heart(float cx, float cy, float r, Color c, float alpha) {
 }
 
 Costume App::costume() const {
-  if (forced_ >= 0) return Costume(forced_);
+  if (set_.costume) return Costume(set_.costume - 1);
   if (!clock_.valid) return Costume::NINGUNO;
+  if (set_.birthday.month && daysTo(set_.birthday) == 0) return Costume::CUMPLE;
   const int day = clock_.month * 100 + clock_.day;
   if (day == 1231 || day == 101) return Costume::ANO_NUEVO;
   if (day >= 1201 || day <= 106) return Costume::NAVIDAD;
@@ -313,8 +372,8 @@ void App::drawEye(int side, float cx, float cy) {
         return Span{maxv(maxv(gy + h.top * r, cy - e), lidY(x)), minv(gy + h.bottom * r, cy + e)};
       });
     } else {
-      disc(0, 0, p.pupil, EYES[eyeColor_].color);
-      if (eyeColor_) disc(0, 0, p.pupil * 0.62f, INK);
+      disc(0, 0, p.pupil, EYES[set_.eyes].color);
+      if (set_.eyes) disc(0, 0, p.pupil * 0.62f, INK);
     }
     disc(-p.pupil * 0.34f, -p.pupil * 0.36f, p.pupil * 0.32f, CREAM);
     disc(p.pupil * 0.36f, p.pupil * 0.38f, p.pupil * 0.15f, CREAM);
@@ -342,6 +401,7 @@ void App::drawCostumeBack() {
     case Costume::NAVIDAD:
       drawHat();
       break;
+    case Costume::CUMPLE:
     case Costume::ANO_NUEVO:
       for (int i = 0; i < 26; i++) {  // confeti
         const float y = float((i * 83 + now_ / (22 + i % 4 * 5)) % 250) - 5;
@@ -472,10 +532,22 @@ Rect App::drawFace() {
     }
   }
 
+  if (wearing == Costume::CUMPLE) drawCake();
+
+  if (screen_ == DISFRAZ && !reacting_) {
+    static const char* const NAMES[] = {"Según la fecha", "Sin disfraz", "Navidad", "Año Nuevo", "14 de febrero",
+                                        "Fiestas patrias", "Día de Muertos", "Cumpleaños"};
+    Text t;
+    if (now_ - touchedAt_ > 2500 && now_ / 2500 % 2) t.add("Mantén BOOT para cambiar");
+    else t.add("Disfraz: ").add(NAMES[set_.costume]);
+    canvas.roundRect(26, 213, 268, 26, 13, INK);
+    canvas.text(kFontChica, (W - Lienzo::textWidth(kFontChica, t.s)) / 2, 232, t.s, CREAM);
+  }
+
   if (screen_ == OJOS && !reacting_) {
     canvas.roundRect(16, 184, 288, 52, 16, INK);
     Text t;
-    t.add("Ojos ").add(EYES[eyeColor_].name);
+    t.add("Ojos ").add(EYES[set_.eyes].name);
     canvas.text(kFontTexto, (W - Lienzo::textWidth(kFontTexto, t.s)) / 2, 206, t.s, CREAM);
     const char* hint = "Mantén BOOT para cambiar";
     canvas.text(kFontChica, (W - Lienzo::textWidth(kFontChica, hint)) / 2, 228, hint, CREAM, 0.85f);
@@ -490,7 +562,7 @@ Rect App::drawFace() {
     }
   }
 
-  if (phase_ != Phase::LISTO && screen_ != OJOS) {  // avance del pomodoro
+  if (phase_ != Phase::LISTO && screen_ == CARA) {  // avance del pomodoro
     const float left = float(int32_t(phaseEnd_ - now_)) / phaseLength_;
     canvas.roundRect(20, 231, 280, 5, 2.5f, line, 0.25f);
     canvas.roundRect(20, 231, maxv(280 * clampv(1 - left, 0.0f, 1.0f), 5.0f), 5, 2.5f, line);
@@ -504,6 +576,8 @@ Rect App::drawFace() {
 }
 
 // ---------- tablero ----------
+static const char* const MONTHS[] = {"enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
+                                     "agosto", "septiembre", "octubre", "noviembre", "diciembre"};
 void App::drawWeatherIcon(int cx, int cy, Color paper, int code, bool day) {
   const Color sun = hex(0xFFC043), moon = hex(0xF6E7B0), cloud = hex(0xFFFFFF), drop = hex(0x8FD3FF);
   const bool clear = code <= 1, partly = code == 2 || code == 1;
@@ -553,8 +627,6 @@ void App::drawWeatherIcon(int cx, int cy, Color paper, int code, bool day) {
 
 Rect App::drawBoard() {
   static const char* const DAYS[] = {"domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"};
-  static const char* const MONTHS[] = {"enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
-                                       "agosto", "septiembre", "octubre", "noviembre", "diciembre"};
   // Solo se redibuja si cambia algo visible
   Text key;
   key.add(clock_.valid).add(clock_.hour, 2).add(clock_.minute, 2).add(clock_.day, 2).add(clock_.month, 2);
@@ -570,6 +642,8 @@ Rect App::drawBoard() {
   if (weather_.hasTomorrow) cards[count++] = MANANA;
   if (weather_.valid) card_ = cards[now_ / 6000 % count];
   key.add(" ").add(int(card_));
+  const bool party = clock_.valid && set_.birthday.month && daysTo(set_.birthday) == 0 && now_ / 5000 % 2;
+  key.add(party ? "F" : "");
   bool same = !redraw_;
   for (int i = 0; i <= key.n; i++) {
     if (boardKey_[i] != key.s[i]) same = false;
@@ -604,7 +678,9 @@ Rect App::drawBoard() {
   if (clock_.valid) canvas.text(kFontTexto, x + 4, 104, clock_.hour < 12 ? "am" : "pm", ink, 0.7f);
 
   Text date;
-  if (clock_.valid) {
+  if (party) {
+    date.add("¡Feliz cumpleaños!");
+  } else if (clock_.valid) {
     date.add(DAYS[clock_.weekday % 7]).add(" ").add(clock_.day).add(" de ").add(MONTHS[(clock_.month + 11) % 12]);
   } else {
     date.add(wifi_ == Wifi::SIN_CONFIGURAR ? "Falta configurar el WiFi" : "Buscando la hora...");
@@ -733,11 +809,11 @@ static const char* const REMIND_TITLE[] = {"Toma agua", "Estírate", "Descansa l
 static const char* const REMIND_HINT[] = {"Un vasito y sigues", "Párate y mueve los brazos", "Mira algo lejos 20 segundos"};
 
 void App::stepReminders() {
-  if (!every_ || int32_t(now_ - remindAt_) < 0) return;
+  if (!set_.reminders || int32_t(now_ - remindAt_) < 0) return;
   // No interrumpe el trabajo del pomodoro, el sueno ni otro aviso: espera a que terminen
   if (alerting_ || reacting_ || phase_ == Phase::TRABAJO || night() || faceDown_) return;
   kind_ = (kind_ + 1) % 3;
-  remindAt_ = now_ + every_ * 60000u;
+  remindAt_ = now_ + set_.reminders * 60000u;
   alert(RECORDATORIOS, 12000);
 }
 
@@ -778,8 +854,8 @@ void App::drawReminderIcon(int kind, float cx, float cy, Color ink) {
 Rect App::drawReminders() {
   const bool flash = alerting_ && (alertUntil_ - now_) / 500 % 2;
   const int32_t wait = remindAt_ - now_;
-  const int left = every_ && wait > 0 ? (wait + 59999) / 60000 : 0;
-  const int key = left * 1000 + every_ * 8 + kind_ * 2 + (flash ? 1 : 0) + alerting_ * 1000000;
+  const int left = set_.reminders && wait > 0 ? (wait + 59999) / 60000 : 0;
+  const int key = left * 1000 + set_.reminders * 8 + kind_ * 2 + (flash ? 1 : 0) + alerting_ * 1000000;
   if (!redraw_ && key == remindersKey_) return Rect();
   remindersKey_ = key;
   redraw_ = false;
@@ -798,9 +874,9 @@ Rect App::drawReminders() {
     return canvas.touched;
   }
   center(kFontTexto, 40, "Recordatorios");
-  if (every_) {
+  if (set_.reminders) {
     Text n, next;
-    n.add(every_);
+    n.add(set_.reminders);
     const int w = Lienzo::textWidth(kFontHora, n.s) + 8 + Lienzo::textWidth(kFontTexto, "min");
     const int x = canvas.text(kFontHora, (W - w) / 2, 144, n.s, ink);
     canvas.text(kFontTexto, x + 8, 144, "min", ink);
@@ -812,7 +888,93 @@ Rect App::drawReminders() {
     center(kFontChica, 142, "Agua, estirarte y descansar", 0.85f);
     center(kFontChica, 164, "la vista cada cierto tiempo", 0.85f);
   }
-  center(kFontChica, 226, every_ ? "Mantén BOOT para cambiar" : "Mantén BOOT para prenderlos", 0.85f);
+  center(kFontChica, 226, set_.reminders ? "Mantén BOOT para cambiar" : "Mantén BOOT para prenderlos", 0.85f);
+  return canvas.touched;
+}
+
+// ---------- fechas: cumpleanos y cuenta regresiva ----------
+static int dayNumber(int y, int m, int d) {  // dias corridos del calendario
+  y -= m <= 2;
+  const int era = y / 400, yoe = y - era * 400;
+  const int doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+  return era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy;
+}
+
+int App::daysTo(Date d) const {
+  const int today = dayNumber(clock_.year, clock_.month, clock_.day);
+  // Un 29 de febrero se celebra el 28 en los anos que no lo tienen
+  auto on = [&](int y) {
+    const bool leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+    return dayNumber(y, d.month, d.month == 2 && d.day == 29 && !leap ? 28 : d.day);
+  };
+  const int left = on(clock_.year) - today;
+  return left >= 0 ? left : on(clock_.year + 1) - today;
+}
+
+void App::drawCake() {
+  const float x = 284, y = 206;
+  canvas.roundRect(x - 26, y - 4, 52, 6, 3, hex(0xFFFDF8));
+  canvas.roundRect(x - 21, y - 26, 42, 24, 4, hex(0xF7C6D4));
+  canvas.roundRect(x - 21, y - 16, 42, 4, 0, hex(0xE0508F));
+  for (int i = 0; i < 5; i++) canvas.ellipse(x - 17 + i * 8.5f, y - 25, 5, 4.5f, hex(0xFFFDF8));
+  canvas.roundRect(x - 2, y - 42, 4, 15, 1, hex(0x4FB4F0));
+  const float flicker = sine(float(now_ % 700) / 700);
+  canvas.ellipse(x + flicker, y - 47, 4, 6 + flicker, hex(0xF28C28));
+  canvas.ellipse(x + flicker * 0.6f, y - 45, 2, 3, hex(0xFFF1A8));
+}
+
+Rect App::drawDate() {
+  const bool birthday = screen_ == CUMPLE;
+  const Date d = slot();
+  const int days = clock_.valid && d.month ? daysTo(d) : -1;
+  if (!redraw_ && days == dateKey_) return Rect();
+  dateKey_ = days;
+  redraw_ = false;
+
+  canvas.touched = Rect();
+  canvas.fill({0, 0, W, H}, birthday ? hex(0x7A3FA6) : hex(0x14667A));
+  auto center = [&](const Font& f, int x, int y, const char* t, Color c, float alpha = 1) {
+    canvas.text(f, x - Lienzo::textWidth(f, t) / 2, y, t, c, alpha);
+  };
+  center(kFontTexto, 160, 36, birthday ? "Cumpleaños" : "Cuenta regresiva", CREAM);
+
+  if (edit_) {
+    auto field = [&](float x, float w, bool active, const char* label) {
+      center(kFontChica, int(x + w / 2), 76, label, CREAM, active ? 1 : 0.6f);
+      canvas.roundRect(x, 86, w, 62, 16, CREAM, active ? 1 : 0.2f);
+    };
+    field(24, 170, edit_ == 1, "Mes");
+    center(kFontTexto, 109, 125, draft_.month ? MONTHS[draft_.month - 1] : "quitar fecha", edit_ == 1 ? INK : CREAM);
+    if (draft_.month) {
+      Text n;
+      n.add(draft_.day);
+      field(206, 90, edit_ == 2, "Día");
+      center(kFontTemp, 251, 135, n.s, edit_ == 2 ? INK : CREAM);
+    }
+    center(kFontChica, 160, 194, "Toque corto: cambiar", CREAM, 0.9f);
+    center(kFontChica, 160, 220, edit_ == 1 && draft_.month ? "Mantenlo: pasar al día" : "Mantenlo: guardar", CREAM, 0.9f);
+    return canvas.touched;
+  }
+
+  Text when;
+  if (d.month) when.add(d.day).add(" de ").add(MONTHS[d.month - 1]);
+  if (!d.month) {
+    center(kFontTexto, 160, 112, "Sin fecha", CREAM);
+    center(kFontChica, 160, 146, birthday ? "Ese día saldrá con pastel" : "Un viaje, una fiesta, lo que sea", CREAM, 0.85f);
+  } else if (days < 0) {
+    center(kFontTexto, 160, 112, when.s, CREAM);
+    center(kFontChica, 160, 146, "Necesito WiFi para saber qué día es", CREAM, 0.85f);
+  } else if (days == 0) {
+    center(kFontTexto, 160, 116, birthday ? "¡Feliz cumpleaños!" : "¡Es hoy!", CREAM);
+    center(kFontChica, 160, 150, when.s, CREAM, 0.85f);
+  } else {
+    Text n, line;
+    n.add(days);
+    line.add(days == 1 ? "día para el " : "días para el ").add(when.s);
+    center(kFontHora, 160, 142, n.s, CREAM);
+    center(kFontTexto, 160, 182, line.s, CREAM);
+  }
+  center(kFontChica, 160, 226, d.month ? "Mantén BOOT para cambiarla" : "Mantén BOOT para elegirla", CREAM, 0.7f);
   return canvas.touched;
 }
 

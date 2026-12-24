@@ -28,7 +28,7 @@
     </div>
     <div class="mandos">
       <button id="boot" type="button" class="boot">BOOT</button>
-      <p>Toque corto: cambia de pantalla.<br>Mantenlo 1 segundo: cambia de emoción. En Pomodoro, empieza o detiene. En Recordatorios, elige cada cuánto. En Ojos, cambia el color.<br>La pantalla no es táctil.</p>
+      <p>Toque corto: cambia de pantalla.<br>Mantenlo 1 segundo: cambia de emoción o ajusta la pantalla que estás viendo.<br>La pantalla no es táctil.</p>
     </div>
     <div class="opciones">
       <div role="group" aria-label="Pantalla" id="pantallas">
@@ -37,6 +37,9 @@
         <button type="button" data-pantalla="2" aria-pressed="false">Pomodoro</button>
         <button type="button" data-pantalla="3" aria-pressed="false">Recordatorios</button>
         <button type="button" data-pantalla="4" aria-pressed="false">Ojos</button>
+        <button type="button" data-pantalla="5" aria-pressed="false">Disfraz</button>
+        <button type="button" data-pantalla="6" aria-pressed="false">Cumpleaños</button>
+        <button type="button" data-pantalla="7" aria-pressed="false">Cuenta regresiva</button>
       </div>
       <div role="group" aria-label="Emoción" id="emociones">
         <button type="button" data-emocion="0" aria-pressed="true">Normal</button>
@@ -51,15 +54,16 @@
         <button type="button" data-movimiento="derecha">Inclinar a la derecha</button>
         <button type="button" data-movimiento="voltear">Boca abajo</button>
       </div>
-      <label class="disfraz">Disfraz
+      <label class="disfraz">Disfraz del monito
         <select id="disfraz">
-          <option value="-1">El de hoy</option>
+          <option value="-1">Según la fecha</option>
           <option value="0">Ninguno</option>
           <option value="1">Navidad</option>
           <option value="2">Año Nuevo</option>
           <option value="3">14 de febrero</option>
           <option value="4">Fiestas patrias</option>
           <option value="5">Día de Muertos</option>
+          <option value="6">Cumpleaños</option>
         </select>
       </label>
       <label class="noche"><input type="checkbox" id="noche"> Ver cómo se pone de 11 pm a 7 am</label>

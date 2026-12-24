@@ -6,7 +6,7 @@ const URL_CLIMA = "https://api.open-meteo.com/v1/forecast?latitude=20.7236&longi
   "&timezone=America%2FMexico_City&forecast_days=2";
 const DIAS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const formato = new Intl.DateTimeFormat("en-US", { timeZone: "America/Mexico_City", hourCycle: "h23",
-  hour: "numeric", minute: "numeric", weekday: "short", day: "numeric", month: "numeric" });
+  hour: "numeric", minute: "numeric", weekday: "short", day: "numeric", month: "numeric", year: "numeric" });
 
 async function iniciar() {
   const respuesta = await fetch("monito.wasm");
@@ -28,6 +28,7 @@ async function iniciar() {
     if (forzarNoche === null) $("#noche").checked = forzarNoche = noche;
     const h = forzarNoche === noche ? hora : forzarNoche ? 23 : 12;
     $("#nota-clima").textContent = (h === hora ? "Hora real de Zapopan. " : "Hora simulada. ") + notaClima;
+    m.anio(Number(p.year));
     m.reloj(1, h, Number(p.minute), DIAS.indexOf(p.weekday), Number(p.day), Number(p.month));
   }
   $("#noche").addEventListener("change", (e) => { forzarNoche = e.target.checked; m.dormir(); reloj(); });
@@ -69,9 +70,10 @@ async function iniciar() {
     const p = m.cuadro(t);
     ctx.putImageData(new ImageData(new Uint8ClampedArray(m.memory.buffer, p, 320 * 240 * 4), 320, 240), 0, 0);
     boot.classList.toggle("abajo", abajo);
-    const estado = [m.pantalla(), m.emocion(), m.brillo()].join();
+    const estado = [m.pantalla(), m.emocion(), m.brillo(), m.disfrazElegido()].join();
     if (estado !== antes) {
       antes = estado;
+      $("#disfraz").value = m.disfrazElegido();
       document.querySelectorAll("[data-pantalla]").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.pantalla === m.pantalla()));
       document.querySelectorAll("[data-emocion]").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.emocion === m.emocion()));
       hero.style.background = PIEL[m.emocion()];

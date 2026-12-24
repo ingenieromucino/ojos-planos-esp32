@@ -60,8 +60,13 @@ void setup() {
     app.begin(framebuffer, esp_random());
     Preferences p;
     if (p.begin("ajustes", true)) {
-      app.setReminders(p.getUChar("recordar", 0));
-      app.setEyeColor(p.getUChar("ojos", 0));
+      monito::Settings s;
+      s.reminders = p.getUChar("recordar", 0);
+      s.eyes = p.getUChar("ojos", 0);
+      s.costume = p.getUChar("disfraz", 0);
+      s.birthday = {p.getUChar("cumpleMes", 0), p.getUChar("cumpleDia", 0)};
+      s.event = {p.getUChar("cuentaMes", 0), p.getUChar("cuentaDia", 0)};
+      app.setSettings(s);
       p.end();
     }
   }
@@ -84,16 +89,20 @@ void loop() {
   static float gx = 0, gy = 0, gz = 0;
   if (sensor::read(gx, gy, gz)) app.motion(gx, gy, gz, start);
 
-  static int reminders = app.reminders(), eyes = app.eyeColor();
+  static monito::Settings settings = app.settings();
   static uint32_t changedAt = 0;
-  if (reminders != app.reminders() || eyes != app.eyeColor())
-    reminders = app.reminders(), eyes = app.eyeColor(), changedAt = start | 1;
+  if (memcmp(&settings, &app.settings(), sizeof settings)) settings = app.settings(), changedAt = start | 1;
   if (changedAt && start - changedAt > 3000) {  // al dejar de cambiarlo, para no gastar la memoria
     changedAt = 0;
     Preferences p;
     if (p.begin("ajustes", false)) {
-      p.putUChar("recordar", reminders);
-      p.putUChar("ojos", eyes);
+      p.putUChar("recordar", settings.reminders);
+      p.putUChar("ojos", settings.eyes);
+      p.putUChar("disfraz", settings.costume);
+      p.putUChar("cumpleMes", settings.birthday.month);
+      p.putUChar("cumpleDia", settings.birthday.day);
+      p.putUChar("cuentaMes", settings.event.month);
+      p.putUChar("cuentaDia", settings.event.day);
       p.end();
     }
   }

@@ -297,6 +297,7 @@ monito::Clock clock() {
   c.weekday = t.tm_wday;
   c.day = t.tm_mday;
   c.month = t.tm_mon + 1;
+  c.year = t.tm_year + 1900;
   return c;
 }
 
