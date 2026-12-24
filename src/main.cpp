@@ -3,6 +3,7 @@
 
 #include "board.h"
 #include "red.h"
+#include "sensor.h"
 
 static Display lcd;
 static monito::App app;
@@ -45,7 +46,7 @@ void setup() {
   // Franjas de prueba al encender: rojo, verde, azul y blanco, de izquierda a derecha
   const uint16_t bars[] = {0xF800, 0x07E0, 0x001F, 0xFFFF};
   for (int i = 0; i < 4; i++) lcd.gfx().fillRect(i * 80, 0, 80, 240, bars[i]);
-  Serial.printf("Pantalla iniciada: %d\n", lcdOk);
+  Serial.printf("Pantalla iniciada: %d, sensor de movimiento: %d\n", lcdOk, sensor::begin());
   delay(1200);
 
   const size_t bytes = monito::W * monito::H * sizeof(uint16_t);
@@ -73,6 +74,8 @@ void loop() {
     app.setWifi(red::wifi());
   }
   app.button(digitalRead(PIN_BOOT) == LOW, start);
+  static float gx = 0, gy = 0, gz = 0;
+  if (sensor::read(gx, gy, gz)) app.motion(gx, gy, gz, start);
 
   // Se dibuja en memoria y se manda solo la zona que cambio: asi no parpadea
   const monito::Rect r = app.frame(start);
@@ -90,7 +93,8 @@ void loop() {
   static uint32_t frames = 0, report = 0;
   frames++;
   if (start - report >= 5000) {
-    Serial.printf("Vivo: %u cuadros en %u ms, luz %d, memoria %u\n", frames, start - report, light, ESP.getFreeHeap());
+    Serial.printf("Vivo: %u cuadros en %u ms, luz %d, memoria %u, movimiento %.2f %.2f %.2f\n", frames, start - report, light,
+                  ESP.getFreeHeap(), gx, gy, gz);
     frames = 0;
     report = start;
   }

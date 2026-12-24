@@ -10,6 +10,12 @@ Se prueba y se instala desde el navegador: **https://ingenieromucino.github.io/o
 | Toque corto | Cambia entre monito y tablero |
 | 1 segundo | Siguiente emoción: normal, feliz, sorprendido, enojado, sueño |
 
+| Movimiento | Qué hace |
+|---|---|
+| Sacudirlo | Se marea y luego se enoja |
+| Inclinarlo | Mira hacia ese lado; si lo dejas así, se acostumbra en unos segundos |
+| Pantalla hacia la mesa | Se duerme y baja el brillo; al levantarlo despierta sorprendido |
+
 De 11 pm a 7 am baja el brillo y le da sueño. Si eliges otra emoción a esas horas, dura 30 segundos.
 Sin WiFi el monito funciona; faltan la hora y el clima.
 
@@ -22,12 +28,12 @@ placa, reinstala marcando *Erase device*. Actualizar sin marcarlo conserva el Wi
 ## Pines
 
 Confirmados con el [demo oficial](https://files.waveshare.com/wiki/ESP32-S3-LCD-2/ESP32-S3-LCD-2-Demo.zip) de Waveshare:
-SCLK 39, MOSI 38, CS 45, DC 42, luz 1, BOOT 0, CS de la microSD 41. La pantalla no tiene pin de reset propio en el demo (-1).
+SCLK 39, MOSI 38, CS 45, DC 42, luz 1, BOOT 0, CS de la microSD 41, sensor QMI8658 en SDA 48 y SCL 47 (0x6B). La pantalla no tiene pin de reset propio en el demo (-1).
 
 ## Cómo está hecho
 
 - `lib/monito/`: dibujo, animación, botón y modo noche, en C++ sin dependencias.
-- `src/`: lo propio de la placa (pantalla, WiFi, Improv, hora, clima).
+- `src/`: lo propio de la placa (pantalla, sensor, WiFi, Improv, hora, clima).
 - `simulador/` y `web/`: la página. El simulador es `lib/monito` compilado a WebAssembly.
 - `pruebas/`: pruebas sin placa.
 - `.github/workflows/publicar.yml`: compila y prueba cada cambio; `main` se publica en Pages.

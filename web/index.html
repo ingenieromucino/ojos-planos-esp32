@@ -16,7 +16,7 @@
 <header class="hero" id="hero">
   <div class="intro">
     <h1>Un monito que te acompaña en el escritorio</h1>
-    <p>Mira, parpadea y cambia de humor. También te da la hora, la fecha y el clima de Zapopan. Vive en una placa Waveshare ESP32-S3-LCD-2.</p>
+    <p>Mira, parpadea y cambia de humor. Se marea si lo sacudes. También te da la hora, la fecha y el clima de Zapopan. Vive en una placa Waveshare ESP32-S3-LCD-2.</p>
     <a class="boton" href="#instalar">Instalar en mi placa</a>
   </div>
 
@@ -28,7 +28,7 @@
     </div>
     <div class="mandos">
       <button id="boot" type="button" class="boot">BOOT</button>
-      <p>Toque corto: cambia de pantalla.<br>Mantenlo 1 segundo: cambia de emoción.</p>
+      <p>Toque corto: cambia de pantalla.<br>Mantenlo 1 segundo: cambia de emoción.<br>La pantalla no es táctil.</p>
     </div>
     <div class="opciones">
       <div role="group" aria-label="Pantalla" id="pantallas">
@@ -41,6 +41,12 @@
         <button type="button" data-emocion="2" aria-pressed="false">Sorprendido</button>
         <button type="button" data-emocion="3" aria-pressed="false">Enojado</button>
         <button type="button" data-emocion="4" aria-pressed="false">Sueño</button>
+      </div>
+      <div role="group" aria-label="Movimiento" id="movimientos">
+        <button type="button" data-movimiento="sacudir">Sacudir</button>
+        <button type="button" data-movimiento="izquierda">Inclinar a la izquierda</button>
+        <button type="button" data-movimiento="derecha">Inclinar a la derecha</button>
+        <button type="button" data-movimiento="voltear">Boca abajo</button>
       </div>
       <label class="noche"><input type="checkbox" id="noche"> Ver cómo se pone de 11 pm a 7 am</label>
     </div>

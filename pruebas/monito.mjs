@@ -40,12 +40,46 @@ run(1100, 1); run(100); assert.equal(e.emocion(), 0);
 run(31000); assert.equal(e.emocion(), 4);
 console.log("ok   de noche la emocion elegida dura 30 s y vuelve el sueño");
 
+// Movimiento
+{
+  const m = await make();
+  m.iniciar(3), m.wifi(2), m.reloj(1, 12, 0, 3, 23, 12);
+  let t = 1000;
+  const move = (ms, f) => { for (const from = t, end = t + ms; t < end; t += 30) { m.mover(...f((t - from) / 1000), t); m.cuadro(t); } };
+  const quiet = () => [0, 1, 0], shake = (s) => [Math.sin(s * 28) * 2, 1, 0];
+  move(3000, quiet); assert.equal(m.emocion(), 0);
+  move(60, () => [0, 4, 0]); move(500, quiet); assert.equal(m.emocion(), 0);
+  move(4000, (s) => [0.12 * Math.sin(s * 30), 1, 0]); assert.equal(m.emocion(), 0);
+  console.log("ok   un golpe en la mesa o temblor leve no lo marean");
+  move(1200, shake); assert.equal(m.emocion(), 5);
+  move(3500, quiet); assert.equal(m.emocion(), 3);
+  move(3500, quiet); assert.equal(m.emocion(), 0);
+  m.ponerPantalla(1); move(1200, shake); assert.equal(m.emocion(), 5);
+  move(7000, quiet); assert.equal(m.pantalla(), 1); assert.equal(m.emocion(), 0);
+  m.ponerPantalla(0);
+  console.log("ok   al sacudirlo se marea, se enoja y vuelve a como estaba");
+  for (const [side, x] of [["izquierda", -0.5], ["derecha", 0.5]]) {
+    move(6000, quiet); move(1000, () => [x, 0.86, 0]);
+    assert.ok(m.miradaX() * Math.sign(x) > 0.8, `mirada a la ${side}: ${m.miradaX()}`);
+  }
+  move(6000, () => [0.5, 0.86, 0]);
+  let max = 0; for (let i = 0; i < 40; i++) { move(300, () => [0.5, 0.86, 0]); max = Math.max(max, -m.miradaX()); }
+  assert.ok(max > 0.2, "no se acostumbro a la nueva postura");
+  console.log("ok   mira hacia donde se inclina y se acostumbra a la postura nueva");
+  move(3000, () => [0, 0, -1]); assert.equal(m.emocion(), 0); assert.ok(m.brillo() > 50);
+  move(2500, () => [0, 0, 1]); assert.equal(m.emocion(), 4); assert.ok(m.brillo() < 50);
+  move(600, () => [0, 0, -1]); assert.equal(m.emocion(), 2); assert.ok(m.brillo() > 50);
+  move(3000, () => [0, 0, -1]); assert.equal(m.emocion(), 0);
+  console.log("ok   boca abajo se duerme y al levantarlo despierta; boca arriba no");
+}
+
 // Dibujar solo lo que cambia debe dar lo mismo que redibujar todo (sin rastros)
 const a = await make(), b = await make();
 for (const x of [a, b]) x.iniciar(99), x.wifi(2), x.reloj(1, 12, 0, 3, 23, 12);
 for (let i = 0, ms = 1; i < 2500; i++, ms += 16) {
   if (i % 400 === 399) for (const x of [a, b]) x.ponerEmocion(((i / 400) | 0) % 5);
   b.ponerPantalla(0);
+  if (i > 1500 && i < 1600) for (const x of [a, b]) x.mover(Math.sin(i / 2) * 2, 1, 0, ms);
   const pa = a.cuadro(ms), pb = b.cuadro(ms);
   if (i % 5 === 0) assert.ok(view(a, pa).equals(view(b, pb)), `rastro en el cuadro ${i}`);
 }

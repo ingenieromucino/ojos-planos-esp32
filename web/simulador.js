@@ -1,6 +1,6 @@
 // El simulador corre el mismo codigo C++ de la placa, compilado a WebAssembly.
 const $ = (s) => document.querySelector(s);
-const PIEL = ["#35B5A4", "#FFC043", "#A993EC", "#EC5B4B", "#3A4A82"];
+const PIEL = ["#35B5A4", "#FFC043", "#A993EC", "#EC5B4B", "#3A4A82", "#9CC56B"];
 const URL_CLIMA = "https://api.open-meteo.com/v1/forecast?latitude=20.7236&longitude=-103.3848" +
   "&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
   "&timezone=America%2FMexico_City&forecast_days=1";
@@ -44,8 +44,24 @@ async function iniciar() {
     if (e.target.dataset.emocion) { m.ponerEmocion(+e.target.dataset.emocion); m.ponerPantalla(0); }
   });
 
+  // Movimientos de ejemplo: la gravedad que sentiria la placa en cada instante (segundos)
+  const suave = (s, dura) => Math.min(1, s / 0.25, Math.max(0, (dura - s) / 0.25));
+  const MOVIMIENTOS = {
+    sacudir: [1.6, (s) => [Math.sin(s * 28) * 2, 1 + Math.sin(s * 23) * 0.8, 0]],
+    izquierda: [1.8, (s) => { const a = -0.6 * suave(s, 1.8); return [Math.sin(a), Math.cos(a), 0]; }],
+    derecha: [1.8, (s) => { const a = 0.6 * suave(s, 1.8); return [Math.sin(a), Math.cos(a), 0]; }],
+    voltear: [4.5, (s) => { const a = Math.PI / 2 * suave(s, 4.5); return [0, Math.cos(a), Math.sin(a)]; }],
+  };
+  let movimiento = null, desde = 0;
+  $("#movimientos").addEventListener("click", (e) => {
+    if (e.target.dataset.movimiento) movimiento = MOVIMIENTOS[e.target.dataset.movimiento], desde = performance.now();
+  });
+
   function cuadro(ms) {
     const t = Math.floor(ms) + 1;
+    const s = Math.max(0, (ms - desde) / 1000);
+    if (movimiento && s > movimiento[0]) movimiento = null;
+    m.mover(...(movimiento ? movimiento[1](s) : [0, 1, 0]), t);
     m.boton(abajo ? 1 : 0, t);
     const p = m.cuadro(t);
     ctx.putImageData(new ImageData(new Uint8ClampedArray(m.memory.buffer, p, 320 * 240 * 4), 320, 240), 0, 0);

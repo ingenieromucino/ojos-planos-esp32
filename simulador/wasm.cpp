@@ -20,8 +20,10 @@ API void clima(int valid, int t, int hi, int lo, int rain, int code, int day) {
 }
 API void wifi(int s) { app.setWifi(Wifi(s)); }
 API void boton(int down, uint32_t ms) { app.button(down, ms); }
+API void mover(float x, float y, float z, uint32_t ms) { app.motion(x, y, z, ms); }
 API int pantalla() { return app.screen(); }
 API int emocion() { return app.emotion(); }
+API float miradaX() { return app.lookX(); }
 API int brillo() { return app.brightness(); }
 API void ponerEmocion(int e) { app.setEmotion(Emotion(e)); }
 API void dormir() { app.rest(); }

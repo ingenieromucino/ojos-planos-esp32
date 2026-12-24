@@ -8,13 +8,14 @@ struct Look {
   Pose pose;
   Color skin;
 };
-static const Look LOOKS[EMOTION_COUNT] = {
+static const Look LOOKS[EMOTION_COUNT + 1] = {
     //  ojo      lid   tilt  chk   pup  cejas y/incl/curva  boca w/curva/abre  rubor
     {{47, 53, 0.00f, 0.00f, 0.00f, 25, -70, 0.00f, 7, 24, 7, 0, 0.35f}, hex(0x35B5A4)},
     {{50, 52, 0.02f, 0.00f, 0.62f, 27, -76, -0.08f, 11, 34, 6, 24, 1.00f}, hex(0xFFC043)},
     {{53, 62, -0.10f, 0.00f, 0.00f, 16, -84, -0.10f, 13, 12, -9, 21, 0.20f}, hex(0xA993EC)},
     {{49, 48, 0.24f, 0.44f, 0.12f, 22, -51, 0.46f, 0, 27, -10, 0, 0.00f}, hex(0xEC5B4B)},
     {{47, 47, 0.64f, -0.06f, 0.00f, 24, -58, -0.14f, 4, 11, 3, 5, 0.45f}, hex(0x3A4A82)},
+    {{51, 53, 0.04f, -0.05f, 0.00f, 20, -76, -0.30f, 5, 23, 0, 0, 0.25f}, hex(0x9CC56B)},
 };
 static constexpr Color NIGHT_SKIN = hex(0x1C2447);
 
@@ -70,6 +71,7 @@ float App::random(float lo, float hi) {
 
 void App::setEmotion(Emotion e) {
   emotion_ = e;
+  reacting_ = false;
   awake_ = true;  // de noche, la emocion elegida se ve 30 s y vuelve el sueno
   awakeUntil_ = now_ + 30000;
 }
@@ -93,14 +95,63 @@ void App::button(bool down, uint32_t ms) {
   }
 }
 
+void App::motion(float x, float y, float z, uint32_t ms) {
+  now_ = ms;
+  if (!moved_) {
+    moved_ = true;
+    gravity_ = resting_ = {x, y, z};
+    motionAt_ = ms;
+    return;
+  }
+  const float dt = clampv(float(ms - motionAt_) / 1000.0f, 0.0f, 0.1f);
+  motionAt_ = ms;
+  auto follow = [](Vec& v, float vx, float vy, float vz, float k) {
+    v.x += (vx - v.x) * k, v.y += (vy - v.y) * k, v.z += (vz - v.z) * k;
+  };
+  follow(gravity_, x, y, z, minv(dt / 0.12f, 1.0f));
+  const float jx = x - gravity_.x, jy = y - gravity_.y, jz = z - gravity_.z;
+  shake_ += (root(jx * jx + jy * jy + jz * jz) - shake_) * minv(dt / 0.35f, 1.0f);
+
+  // Sacudida sostenida: un golpe en la mesa no alcanza
+  if (shake_ > 0.45f) react(MAREADO, 2500);
+
+  // Boca abajo se duerme; al levantarlo despierta sorprendido
+  if (!faceDown_) {
+    turned_ = gravity_.z > 0.8f && shake_ < 0.3f ? turned_ + dt : 0;
+    if (turned_ > 0.8f) faceDown_ = true, reacting_ = false;
+  } else if (gravity_.z < 0.4f) {
+    faceDown_ = false;
+    turned_ = 0;
+    if (!reacting_) react(SORPRENDIDO, 1800);
+  }
+
+  // Inclinado respecto a como suele estar: mira hacia ese lado. Si se queda quieto en
+  // la nueva postura, en unos segundos la toma como la normal.
+  still_ = shake_ < 0.08f && !faceDown_ ? still_ + dt : 0;
+  if (still_ > 2.5f) follow(resting_, gravity_.x, gravity_.y, gravity_.z, minv(dt / 0.8f, 1.0f));
+  const float dx = gravity_.x - resting_.x, dy = gravity_.y - resting_.y + gravity_.z - resting_.z;
+  const float size = root(dx * dx + dy * dy);
+  leaning_ = !faceDown_ && size > (leaning_ ? 0.10f : 0.17f);
+  leanX_ = clampv(dx / 0.45f, -1.0f, 1.0f);
+  leanY_ = clampv(dy / 0.45f, -1.0f, 1.0f);
+}
+
 Rect App::frame(uint32_t ms) {
   const float dt = lastFrame_ ? clampv(float(ms - lastFrame_) / 1000.0f, 0.0f, 0.05f) : 0;
   lastFrame_ = ms;
   now_ = ms;
   if (awake_ && int32_t(ms - awakeUntil_) >= 0) awake_ = false;
   sleeping_ = night() && !awake_;
+  if (reacting_ && int32_t(ms - reactUntil_) >= 0) {
+    reacting_ = false;
+    if (reaction_ == MAREADO) react(ENOJADO, 3000);  // se le pasa el mareo y reclama
+  }
   stepFace(dt);
-  return screen_ == CARA ? drawFace() : drawBoard();
+  // Si reacciona estando en el tablero, se asoma la cara y luego regresa el tablero
+  const bool face = screen_ == CARA || reacting_;
+  if (face != faceShown_) redraw_ = true;
+  faceShown_ = face;
+  return face ? drawFace() : drawBoard();
 }
 
 // ---------- animacion ----------
@@ -133,6 +184,10 @@ void App::stepFace(float dt) {
       goalX_ = random(-1, 1), goalY_ = random(-0.8f, 0.8f), lookWait_ = random(0.7f, 2.4f);
     }
   }
+  if (leaning_ && e != SUENO && e != MAREADO) goalX_ = leanX_, goalY_ = leanY_, lookWait_ = 0.4f;
+  if (e == MAREADO) goalX_ = sine(spin_) * 0.6f, goalY_ = sine(spin_ + 0.25f) * 0.6f, lookWait_ = 0.4f;
+  spin_ += dt * 0.9f;
+  if (spin_ >= 1) spin_ -= 1;
   const float f = minv(dt * (e == SUENO ? 4 : 17), 1.0f);
   lookX_ += (goalX_ - lookX_) * f;
   lookY_ += (goalY_ - lookY_) * f;
@@ -153,6 +208,7 @@ void App::stepFace(float dt) {
       blinkWait_ = random(0, 1) < 0.18f ? 0.12f : random(1.8f, 5.5f);
     }
   }
+  if (e == MAREADO) blink_ = 0, blinkT_ = -1;  // que no tape la espiral
   breath_ += dt / (e == SUENO ? 4.2f : 3.0f);
   if (breath_ >= 1) breath_ -= 1;
 }
@@ -192,9 +248,16 @@ void App::drawEye(int side, float cx, float cy) {
       return Span{maxv(maxv(oy - h, cy - e), lidY(x)), minv(oy + h, cy + e)};
     });
   };
-  disc(0, 0, p.pupil, INK);
-  disc(-p.pupil * 0.34f, -p.pupil * 0.36f, p.pupil * 0.32f, CREAM);
-  disc(p.pupil * 0.36f, p.pupil * 0.38f, p.pupil * 0.15f, CREAM);
+  if (emotion() == MAREADO) {  // espiral que gira
+    for (float turns = 0, r = 3; r < 37; turns += 3.0f / (6.2832f * r), r = 3 + turns * 13) {
+      const float a = turns - spin_;
+      disc(sine(a + 0.25f) * r - gx + cx, side * sine(a) * r - gy + cy, 3, INK);
+    }
+  } else {
+    disc(0, 0, p.pupil, INK);
+    disc(-p.pupil * 0.34f, -p.pupil * 0.36f, p.pupil * 0.32f, CREAM);
+    disc(p.pupil * 0.36f, p.pupil * 0.38f, p.pupil * 0.15f, CREAM);
+  }
   // Pestana: filo oscuro del parpado
   canvas.columns(cx - rx - 2, cx + rx + 2, INK, clampv(lid * 8 - 0.5f, 0.0f, 1.0f), [&](float x) {
     const float h = edge(x, rx + 2.5f, ry + 2.5f), y = lidY(x);
@@ -248,9 +311,11 @@ Rect App::drawFace() {
   // Boca: labio de arriba curvo y, si abre, un hueco hacia abajo
   const float mx = 160 + hx * 1.35f, my = 199 + hy * 1.2f, w = maxv(p.mouthW, 3.0f);
   const float open = maxv(p.mouthOpen, 0.0f) * (emotion() == SUENO ? 1 + 0.5f * sine(breath_) : 1);
+  const float wave = emotion() == MAREADO ? 4.5f : 0;
   auto mouth = [&](float x, float grow) {
     const float u = (x - mx) / (w + 3.6f), arc = 1 - u * u, t = 3.6f * root(arc) + grow;
-    const float y = my + p.mouthCurve * arc - p.mouthCurve * 0.5f - (p.mouthCurve < 0 ? open * 0.45f * root(arc) : 0);
+    const float y = my + p.mouthCurve * arc - p.mouthCurve * 0.5f - (p.mouthCurve < 0 ? open * 0.45f * root(arc) : 0) +
+                    (wave ? wave * sine(u * 0.75f + 1) : 0);
     return Span{y - t, y + t + open * root(arc)};
   };
   canvas.columns(mx - w - 3.6f, mx + w + 3.6f, line, 1, [&](float x) { return mouth(x, 0); });

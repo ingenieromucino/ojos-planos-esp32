@@ -5,7 +5,8 @@
 
 namespace monito {
 
-enum Emotion : uint8_t { NORMAL, FELIZ, SORPRENDIDO, ENOJADO, SUENO, EMOTION_COUNT };
+enum Emotion : uint8_t { NORMAL, FELIZ, SORPRENDIDO, ENOJADO, SUENO, EMOTION_COUNT,
+                         MAREADO = EMOTION_COUNT };  // MAREADO solo sale al sacudirlo, no con el boton
 enum Screen : uint8_t { CARA, TABLERO };
 enum class Wifi : uint8_t { SIN_CONFIGURAR, CONECTANDO, CONECTADO, SIN_SENAL };
 
@@ -41,19 +42,25 @@ class App {
   void setWeather(const Weather& w) { weather_ = w; }
   void setWifi(Wifi w) { wifi_ = w; }
   void button(bool pressed, uint32_t ms);  // llamar seguido con el estado de BOOT
+  // Hacia donde jala la gravedad vista desde la pantalla, en g: x derecha, y abajo,
+  // z hacia quien la mira. De pie: (0,1,0); acostada boca arriba: (0,0,-1).
+  // Es opcional: sin sensor nunca se llama y todo lo demas funciona igual.
+  void motion(float x, float y, float z, uint32_t ms);
   // Avanza la animacion, dibuja y devuelve la zona de pantalla que cambio.
   Rect frame(uint32_t ms);
 
   bool night() const { return clock_.valid && (clock_.hour >= 23 || clock_.hour < 7); }
-  uint8_t brightness() const { return night() ? 20 : 255; }
+  uint8_t brightness() const { return night() || faceDown_ ? 20 : 255; }
   Screen screen() const { return screen_; }
-  Emotion emotion() const { return sleeping_ ? SUENO : emotion_; }
+  Emotion emotion() const { return reacting_ ? reaction_ : sleeping_ || faceDown_ ? SUENO : emotion_; }
   void setScreen(Screen s) { screen_ = s; redraw_ = true; }
   void setEmotion(Emotion e);
+  float lookX() const { return lookX_; }
   void rest() { awake_ = false; }  // termina los 30 s despierto de noche
 
  private:
   float random(float lo, float hi);
+  void react(Emotion e, uint32_t ms) { reacting_ = true, reaction_ = e, reactUntil_ = now_ + ms; }
   void stepFace(float dt);
   Rect drawFace();
   void drawEye(int side, float cx, float cy);
@@ -80,6 +87,17 @@ class App {
   float lookX_ = 0, lookY_ = 0, goalX_ = 0, goalY_ = 0, lookWait_ = 1;
   float blinkWait_ = 2, blinkT_ = -1, blink_ = 0;
   float breath_ = 0;
+
+  // Movimiento: gravedad filtrada, postura de reposo (se aprende sola) y sacudida
+  struct Vec { float x, y, z; };
+  Vec gravity_{}, resting_{};
+  bool moved_ = false, leaning_ = false, faceDown_ = false;
+  float shake_ = 0, still_ = 0, turned_ = 0, leanX_ = 0, leanY_ = 0;
+  uint32_t motionAt_ = 0;
+  bool reacting_ = false, faceShown_ = true;
+  Emotion reaction_ = NORMAL;
+  uint32_t reactUntil_ = 0;
+  float spin_ = 0;
 
   char boardKey_[96] = {};
 };
