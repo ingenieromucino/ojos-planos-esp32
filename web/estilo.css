@@ -59,7 +59,7 @@ main section { display: grid; gap: 1.1rem; min-width: 0; }
   background: var(--piel); display: grid; place-items: center; font-weight: 600; font-size: 1.2rem; }
 details { border-top: 2px solid var(--linea); padding: .4rem 0; }
 details:last-of-type { border-bottom: 2px solid var(--linea); }
-#ayuda { gap: 0; } #ayuda h2 { margin-bottom: 1.1rem; }
+#ayuda { gap: 0; } #ayuda h2, #ayuda > p { margin-bottom: 1.1rem; }
 summary { font-weight: 600; font-size: 1.15rem; padding: .7rem 0; cursor: pointer; }
 details ol { margin: 0 0 .7rem; padding-left: 1.4rem; } details p { padding-bottom: .8rem; }
 footer { padding: 2rem clamp(1rem, 5vw, 2rem) 3rem; max-width: 52rem; margin: auto; display: grid; gap: .5rem; font-size: .95rem; }
