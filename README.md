@@ -43,4 +43,4 @@ scripts/build_site.sh         # arma la página en _site/
 ## Créditos
 
 Clima: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Letra: Fredoka (SIL OFL 1.1).
-Instalador: [ESP Web Tools](https://esphome.github.io/esp-web-tools/). Pantalla: [LovyanGFX](https://github.com/lovyan03/LovyanGFX).
+Instalador: [ESP Web Tools](https://esphome.github.io/esp-web-tools/). Pantalla: [Arduino_GFX](https://github.com/moononournation/Arduino_GFX), la misma del demo de Waveshare.

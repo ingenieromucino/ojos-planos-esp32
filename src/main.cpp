@@ -41,11 +41,10 @@ void setup() {
   pinMode(PIN_SD_CS, OUTPUT);  // microSD fuera del bus compartido
   digitalWrite(PIN_SD_CS, HIGH);
 
-  const bool lcdOk = lcd.init();
-  lcd.setRotation(1);
+  const bool lcdOk = lcd.gfx().begin();
   // Franjas de prueba al encender: rojo, verde, azul y blanco, de izquierda a derecha
-  const int bars[] = {TFT_RED, TFT_GREEN, TFT_BLUE, TFT_WHITE};
-  for (int i = 0; i < 4; i++) lcd.fillRect(i * 80, 0, 80, 240, bars[i]);
+  const uint16_t bars[] = {0xF800, 0x07E0, 0x001F, 0xFFFF};
+  for (int i = 0; i < 4; i++) lcd.gfx().fillRect(i * 80, 0, 80, 240, bars[i]);
   Serial.printf("Pantalla iniciada: %d\n", lcdOk);
   delay(1200);
 
@@ -53,7 +52,8 @@ void setup() {
   framebuffer = static_cast<uint16_t*>(heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM));
   if (!framebuffer) framebuffer = static_cast<uint16_t*>(malloc(bytes));
   if (!framebuffer) {
-    lcd.drawString("Error: sin memoria PSRAM", 10, 10, &fonts::Font2);
+    lcd.gfx().setCursor(10, 10);
+    lcd.gfx().println("Error: sin memoria PSRAM");
   } else {
     app.begin(framebuffer, esp_random());
   }
@@ -77,8 +77,7 @@ void loop() {
   // Se dibuja en memoria y se manda solo la zona que cambio: asi no parpadea
   const monito::Rect r = app.frame(start);
   if (!r.empty()) {
-    lcd.setClipRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
-    lcd.pushImage(0, 0, monito::W, monito::H, reinterpret_cast<const lgfx::rgb565_t*>(framebuffer));
+    lcd.push(framebuffer, monito::W, r.x0, r.y0, r.x1, r.y1);
   }
 
   const int goal = app.brightness();
