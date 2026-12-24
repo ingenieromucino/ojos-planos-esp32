@@ -20,6 +20,8 @@ CELULAR=$!
 { [ -f web/monito.wasm ] && [ -f web/monito-redondo.wasm ]; } || scripts/build_wasm.sh
 node pruebas/monito.mjs
 node pruebas/touch.mjs
+g++ -std=gnu++17 -O2 -Wall -Wextra -DMONITO_REDONDO -Ilib/monito/src -o .cache/giro pruebas/giro.cpp
+.cache/giro
 wait $RED; wait $CELULAR
 node pruebas/improv.mjs .cache/red_falsa "$PWD/.cache/improv/dist/serial.js"
 node pruebas/celular.mjs .cache/celular_falsa

@@ -60,7 +60,7 @@ Es el mismo Momo, con todo lo anterior, y además:
 | Picarle un ojo | Lo cierra; a la tercera se enoja |
 
 Tiene una pantalla más, la de sonido: apagado, bajito, normal o fuerte. De 11 pm a 7 am solo suena el fin de la
-concentración. El sonido necesita una bocina en el conector MX1.25 de la placa. Los micrófonos todavía no se usan.
+concentración. El sonido necesita una bocina en el conector MX1.25 de la placa. Los micrófonos todavía no se usan. Se para con el conector USB hacia abajo.
 
 Se elige en la página, arriba, en *¿Qué placa tienes?*; también sirve el enlace con `?placa=touch`.
 

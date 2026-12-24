@@ -6,6 +6,7 @@
 #include <Arduino_GFX_Library.h>
 
 #include "audio.h"
+#include "giro.h"
 #include "i2c.h"
 
 namespace placa {
@@ -56,7 +57,7 @@ void begin() {
   lcdOk = lcd.begin(LCD_SPEED);
   // Franjas de prueba al encender: rojo, verde, azul y blanco, de izquierda a derecha
   const uint16_t bars[] = {0xF800, 0x07E0, 0x001F, 0xFFFF};
-  for (int i = 0; i < 4; i++) lcd.fillRect(i * 116, 0, i < 3 ? 116 : 118, PH, bars[i]);
+  for (int i = 0; i < 4; i++) lcd.fillRect(0, i * 116, PW, i < 3 ? 116 : 118, bars[i]);
   light(255);
 
   motionOk = beginMotion();
@@ -75,21 +76,9 @@ void fail(const char* message) {
 }
 
 void show(const uint16_t* image, const monito::Rect& r, bool flipped) {
-  // Esta pantalla solo acepta zonas que empiezan en par y miden par
-  const int x0 = r.x0 & ~1, y0 = r.y0 & ~1, x1 = (r.x1 + 1) & ~1, y1 = (r.y1 + 1) & ~1, w = x1 - x0;
-  static uint16_t line[PW];
   lcd.startWrite();
-  if (flipped) {
-    lcd.writeAddrWindow(PW - x1, PH - y1, w, y1 - y0);
-    for (int y = y1 - 1; y >= y0; y--) {
-      const uint16_t* p = image + y * PW + x1;
-      for (int i = 0; i < w; i++) line[i] = *--p;
-      lcd.writePixels(line, w);
-    }
-  } else {
-    lcd.writeAddrWindow(x0, y0, w, y1 - y0);
-    for (int y = y0; y < y1; y++) lcd.writePixels(const_cast<uint16_t*>(image) + y * PW + x0, w);
-  }
+  giro::send(image, r, flipped, [](int x, int y, int w, int h) { lcd.writeAddrWindow(x, y, w, h); },
+             [](uint16_t* pixels, int count) { lcd.writePixels(pixels, count); });
   lcd.endWrite();
 }
 
@@ -113,6 +102,7 @@ bool gravity(float& x, float& y, float& z) {
   constexpr float G = 8.0f / 32768;
   const float ax = int16_t(d[1] << 8 | d[0]) * G, ay = int16_t(d[3] << 8 | d[2]) * G, az = int16_t(d[5] << 8 | d[4]) * G;
   x = -ay, y = ax, z = -az;
+  giro::vector(x, y);
   return ax != 0 || ay != 0 || az != 0;  // todo en cero: todavia no hay datos
 }
 
@@ -131,7 +121,9 @@ static bool readTouch(int& x, int& y) {
   // Viene al reves en los dos sentidos respecto a la pantalla
   x = PW - 1 - (d[1] << 4 | d[3] >> 4);
   y = PH - 1 - (d[2] << 4 | (d[3] & 0x0F));
-  return x >= 0 && y >= 0;
+  if (x < 0 || y < 0) return false;
+  giro::point(x, y);
+  return true;
 }
 
 bool finger(bool& down, int& x, int& y) {
