@@ -56,6 +56,8 @@ main section { display: grid; gap: 1.1rem; min-width: 0; }
 .pasos > li { counter-increment: p; display: grid; gap: .6rem; padding-left: 3.6rem; position: relative; justify-items: start; }
 .pasos > li::before { content: counter(p); position: absolute; left: 0; top: -.35rem; width: 2.5rem; height: 2.5rem; border-radius: 50%;
   background: var(--piel); display: grid; place-items: center; font-weight: 600; font-size: 1.2rem; }
+.nombre { display: grid; gap: .35rem; font-weight: 600; }
+.nombre input { font: inherit; font-size: 1.3rem; color: var(--tinta); background: #fff; border: 2px solid var(--tinta); border-radius: 14px; padding: .55rem 1rem; width: min(17rem, 100%); box-sizing: border-box; }
 details { border-top: 2px solid var(--linea); padding: .4rem 0; }
 details:last-of-type { border-bottom: 2px solid var(--linea); }
 #ayuda { gap: 0; } #ayuda h2, #ayuda > p { margin-bottom: 1.1rem; }

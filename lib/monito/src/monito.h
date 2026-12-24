@@ -49,6 +49,10 @@ struct Pose {
 };
 constexpr int POSE_FIELDS = sizeof(Pose) / sizeof(float);
 
+// Nombre escrito por la pagina: "MONITO1:", largo, suma y texto UTF-8 (hasta 12 letras)
+constexpr int NAME_BYTES = 25, NAME_SECTOR = 10 + NAME_BYTES - 1;
+bool readName(const uint8_t* sector, char* out);
+
 class App {
  public:
   Lienzo canvas;
@@ -61,6 +65,9 @@ class App {
   void setBattery(int millivolts);
   int battery() const { return percent_; }  // 0 a 100; -1 = sin pila
   bool batteryLow() const { return low_; }
+  // Se presenta al encender; si es recien instalado, primero abre los ojos como al nacer
+  void setName(const char* name, bool newborn);
+  bool greeting() const { return greetUntil_ && int32_t(greetUntil_ - now_) > 0; }
   void button(bool pressed, uint32_t ms);  // llamar seguido con el estado de BOOT
   // Hacia donde jala la gravedad vista desde la pantalla, en g: x derecha, y abajo,
   // z hacia quien la mira. De pie: (0,1,0); acostada boca arriba: (0,0,-1).
@@ -163,6 +170,14 @@ class App {
   int dateKey_ = -1;
   int kind_ = 2, remindersKey_ = -1;
   uint32_t remindAt_ = 0;
+
+  enum class Greet : uint8_t { NADA, HOLA, NACE, NOMBRE };
+  void greet(Greet g, uint32_t ms) { greet_ = g, greetUntil_ = (now_ + ms) | 1; }
+  char name_[NAME_BYTES] = {};
+  Greet greet_ = Greet::NADA, pending_ = Greet::NADA;
+  uint32_t greetUntil_ = 0;
+  bool born_ = false;  // esta en la animacion de nacer
+  float lift_ = 0;     // la cara sube un poco para dejar lugar al letrero
 
   float millivolts_ = 0;
   int percent_ = -1, batteryKey_ = -1;

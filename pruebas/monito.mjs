@@ -192,12 +192,38 @@ console.log("ok   de noche la emocion elegida dura 30 s y vuelve el sueño");
   console.log("ok   pila: porcentaje, aviso de pila baja y sin pila");
 }
 
+// Nombre: lo escribe la pagina y lo lee el mismo codigo de la placa
+{
+  const { sector, limpiar } = await import("../web/nombre.js");
+  assert.equal(limpiar("  Ñañito <3 😀 Güero largo"), "Ñañito 3 Güe");
+  const m = await make();
+  m.iniciar(3), m.reloj(1, 12, 0, 4, 5, 5);
+  const put = (bytes) => new Uint8Array(m.memory.buffer, m.sectorNombre(), 34).set(bytes.subarray(0, 34));
+  let t = 1000;
+  const go = (ms, down = 0) => { for (const end = t + ms; t < end; t += 16) { m.boton(down, t); m.cuadro(t); } };
+  put(new Uint8Array(4096).fill(255)); assert.equal(m.nombrar(1), 0);  // memoria vacia: sin nombre
+  go(100); assert.equal(m.saludando(), 0); assert.equal(m.emocion(), 0);
+  put(sector("")); assert.equal(m.nombrar(1), 0);
+  const bad = sector("Pancho"); bad[12] ^= 1; put(bad); assert.equal(m.nombrar(1), 0);
+  put(sector("ÑÑÑÑÑÑÑÑÑÑÑÑ")); assert.equal(m.nombrar(0), 1);  // el mas largo posible en bytes
+  put(sector("Pancho")); assert.equal(m.nombrar(1), 1);
+  go(1000); assert.equal(m.emocion(), 4); go(2000); assert.equal(m.emocion(), 2);
+  go(1500); assert.equal(m.emocion(), 0); assert.equal(m.saludando(), 1); go(8000); assert.equal(m.saludando(), 0);
+  m.nombrar(0); go(100); assert.equal(m.emocion(), 0); assert.equal(m.saludando(), 1); go(5000); assert.equal(m.saludando(), 0);
+  m.ponerPantalla(8); go(100, 1); go(100); assert.equal(m.pantalla(), 0); assert.equal(m.saludando(), 1);
+  console.log("ok   nombre: nace, saluda y no acepta datos dañados");
+}
+
 // Dibujar solo lo que cambia debe dar lo mismo que redibujar todo (sin rastros)
 const a = await make(), b = await make();
 for (const x of [a, b]) x.iniciar(99), x.wifi(2), x.reloj(1, 12, 0, 3, 23, 12);
 for (let i = 0, ms = 1; i < 2500; i++, ms += 16) {
   if (i % 400 === 399) for (const x of [a, b]) x.ponerEmocion(((i / 400) | 0) % 5);
   if (i % 250 === 0) for (const x of [a, b]) x.disfraz((i / 250) % 7), x.pila(i % 500 ? 3560 : 4000);
+  if (i % 700 === 600) for (const x of [a, b]) {
+    new Uint8Array(x.memory.buffer, x.sectorNombre(), 34).set((await import("../web/nombre.js")).sector("Pancho").subarray(0, 34));
+    x.nombrar(i > 1000 ? 1 : 0);
+  }
   b.ponerPantalla(0);
   if (i > 1500 && i < 1600) for (const x of [a, b]) x.mover(Math.sin(i / 2) * 2, 1, 0, ms);
   const pa = a.cuadro(ms), pb = b.cuadro(ms);

@@ -31,6 +31,9 @@ regresan solas al monito a los 30 segundos.
 Con una pila LiPo de 3.7 V conectada, la pantalla de pila muestra cuánta queda (aproximado). Con 15% o menos el monito se ve
 cansado, enseña el porcentaje y baja la luz. La placa no le avisa al programa si está cargando.
 
+El nombre se escribe en la página antes de instalar y el monito se presenta con él. Va por USB a un sector propio de
+la memoria (`web/nombre.js`, partición `nombre`); no pasa por el repositorio ni por internet.
+
 Se disfraza solo según la fecha: Navidad (1 de diciembre al 6 de enero), Año Nuevo (31 de diciembre y 1 de enero),
 14 de febrero, fiestas patrias (13 al 16 de septiembre) y Día de Muertos (31 de octubre al 2 de noviembre) y tu cumpleaños.
 También se puede fijar uno en la pantalla de disfraz.

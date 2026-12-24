@@ -1,3 +1,4 @@
+import { sector, limpiar } from "./nombre.js";
 // El simulador corre el mismo codigo C++ de la placa, compilado a WebAssembly.
 const $ = (s) => document.querySelector(s);
 const URL_CLIMA = "https://api.open-meteo.com/v1/forecast?latitude=20.7236&longitude=-103.3848" +
@@ -37,6 +38,18 @@ async function iniciar() {
   $("#disfraz").addEventListener("change", (e) => { m.disfraz(+e.target.value); m.ponerPantalla(0); });
 
   $("#pila").addEventListener("change", (e) => { m.pila(+e.target.value); m.ponerPantalla(e.target.value === "3560" ? 0 : 8); });
+
+  let espera = 0;
+  const nombrar = () => {
+    new Uint8Array(m.memory.buffer, m.sectorNombre(), 34).set(sector($("#nombre").value).subarray(0, 34));
+    m.ponerPantalla(0);
+    m.nombrar(1);
+  };
+  $("#nombre").addEventListener("input", (e) => {
+    if (!e.isComposing) { const t = limpiar(e.target.value); if (t !== e.target.value) e.target.value = t; }
+    clearTimeout(espera);
+    espera = setTimeout(nombrar, 500);
+  });
 
   const soltar = () => { abajo = false; };
   boot.addEventListener("pointerdown", (e) => { boot.setPointerCapture(e.pointerId); abajo = true; });

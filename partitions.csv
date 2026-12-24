@@ -4,3 +4,4 @@
 otadata,  data, ota,     0xe000,   0x2000
 app0,     app,  ota_0,   0x10000,  0x300000
 nvs,      data, nvs,     0x310000, 0x6000
+nombre,   data, 0x40,    0x316000, 0x1000

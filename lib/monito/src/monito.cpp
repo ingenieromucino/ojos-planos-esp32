@@ -121,7 +121,10 @@ void App::shortPress() {
   if (alerting_) alerting_ = false;  // el primer toque solo calla el aviso
   else if (edit_ == 1) draft_.month = (draft_.month + 1) % 13;  // despues de diciembre: sin fecha
   else if (edit_ == 2) draft_.day = draft_.day % monthDays(draft_.month) + 1;
-  else setScreen(Screen((screen_ + 1) % SCREEN_COUNT));
+  else {
+    setScreen(Screen((screen_ + 1) % SCREEN_COUNT));
+    if (screen_ == CARA && name_[0]) greet(Greet::NOMBRE, 2500);
+  }
 }
 
 void App::longPress() {
@@ -216,7 +219,14 @@ Rect App::frame(uint32_t ms) {
   sleeping_ = night() && !awake_;
   if (reacting_ && int32_t(ms - reactUntil_) >= 0) {
     reacting_ = false;
+    if (born_ && reaction_ == SUENO) react(SORPRENDIDO, 1300);
+    else if (born_) born_ = false, greet(Greet::NACE, 8000);
     if (reaction_ == MAREADO) react(ENOJADO, 3000);  // se le pasa el mareo y reclama
+  }
+  if (pending_ != Greet::NADA) {  // el reloj del saludo empieza con el primer cuadro
+    if (pending_ == Greet::NACE) born_ = true, react(SUENO, 2500);
+    else greet(Greet::HOLA, 5000);
+    pending_ = Greet::NADA;
   }
   stepFace(dt);
   // Las pantallas de ajustes y la de pila regresan solas al monito
@@ -238,6 +248,29 @@ Rect App::frame(uint32_t ms) {
 }
 
 // ---------- animacion ----------
+// ---------- nombre ----------
+bool readName(const uint8_t* in, char* out) {
+  const char* magic = "MONITO1:";
+  for (int i = 0; i < 8; i++)
+    if (in[i] != uint8_t(magic[i])) return false;
+  const int n = in[8];
+  if (n < 1 || n >= NAME_BYTES) return false;
+  uint8_t sum = 0x5A;
+  for (int i = 0; i < n; i++) sum += in[10 + i];
+  if (sum != in[9]) return false;
+  for (int i = 0; i < n; i++) out[i] = char(in[10 + i]);
+  out[n] = 0;
+  return true;
+}
+
+void App::setName(const char* name, bool newborn) {
+  int n = 0;
+  while (name[n] && n < NAME_BYTES - 1) name_[n] = name[n], n++;
+  name_[n] = 0;
+  pending_ = !n ? Greet::NADA : newborn ? Greet::NACE : Greet::HOLA;
+  if (!n) greetUntil_ = 0;
+}
+
 // ---------- pila ----------
 void App::setBattery(int millivolts) {
   if (millivolts < 2800) {
@@ -298,6 +331,7 @@ void App::stepFace(float dt) {
   if (leaning_ && e != SUENO && e != MAREADO) goalX_ = leanX_, goalY_ = leanY_, lookWait_ = 0.4f;
   if (e == MAREADO) goalX_ = sine(spin_) * 0.6f, goalY_ = sine(spin_ + 0.25f) * 0.6f, lookWait_ = 0.4f;
   if ((screen_ == OJOS || screen_ == DISFRAZ) && !reacting_) goalX_ = goalY_ = 0, lookWait_ = 0.4f;
+  lift_ += ((greeting() && screen_ == CARA ? 14 : 0) - lift_) * minv(dt * 9, 1.0f);
   spin_ += dt * 0.9f;
   if (spin_ >= 1) spin_ -= 1;
   const float f = minv(dt * (e == SUENO ? 4 : 17), 1.0f);
@@ -495,7 +529,7 @@ Rect App::drawFace() {
   const float light = skin_.r * 0.3f + skin_.g * 0.59f + skin_.b * 0.11f;
   const Color line = mix(INK, CREAM, clampv((66 - light) / 50, 0.0f, 0.55f));
   const float bob = sine(breath_) * 2.2f;
-  const float hx = lookX_ * 7, hy = lookY_ * 4 + bob;  // la cabeza sigue un poco a los ojos
+  const float hx = lookX_ * 7, hy = lookY_ * 4 + bob - lift_;  // la cabeza sigue un poco a los ojos
   const float eyeY = 112 + hy;
 
   const Costume wearing = costume();
@@ -593,6 +627,14 @@ Rect App::drawFace() {
     const float left = float(int32_t(phaseEnd_ - now_)) / phaseLength_;
     canvas.roundRect(20, 231, 280, 5, 2.5f, line, 0.25f);
     canvas.roundRect(20, 231, maxv(280 * clampv(1 - left, 0.0f, 1.0f), 5.0f), 5, 2.5f, line);
+  }
+
+  if (greeting() && screen_ == CARA) {
+    Text t;
+    t.add(greet_ == Greet::HOLA ? "¡Hola! Soy " : greet_ == Greet::NACE ? "¡Ya nací! Soy " : "").add(name_);
+    const float w = Lienzo::textWidth(kFontTexto, t.s) + 32;
+    canvas.roundRect((W - w) / 2, 206, w, 32, 16, INK);
+    canvas.text(kFontTexto, int((W - w) / 2) + 16, 229, t.s, CREAM);
   }
 
   if (low_ && screen_ != OJOS && screen_ != DISFRAZ) {

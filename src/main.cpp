@@ -4,12 +4,14 @@
 
 #include "bateria.h"
 #include "board.h"
+#include "nombre.h"
 #include "red.h"
 #include "sensor.h"
 
 static Display lcd;
 static monito::App app;
 static uint16_t* framebuffer = nullptr;
+static bool newborn = false;
 
 // Luz de la pantalla: de dia, encendida directo como en el demo; el PWM solo se
 // usa para atenuarla de noche.
@@ -70,6 +72,16 @@ void setup() {
       app.setSettings(s);
       p.end();
     }
+    char name[monito::NAME_BYTES];
+    if (nombre::leer(name)) {
+      // Nace una sola vez por nombre: la proxima vez que se encienda solo saluda
+      if (p.begin("ajustes", false)) {
+        newborn = p.getString("nacio", "") != name;
+        p.end();
+      }
+      app.setName(name, newborn);
+      Serial.printf("Nombre: %s%s\n", name, newborn ? " (acaba de nacer)" : "");
+    }
   }
   bateria::begin();
   red::begin();
@@ -110,6 +122,17 @@ void loop() {
       p.putUChar("cumpleDia", settings.birthday.day);
       p.putUChar("cuentaMes", settings.event.month);
       p.putUChar("cuentaDia", settings.event.day);
+      p.end();
+    }
+  }
+
+  // Se anota que ya nacio cuando termina de presentarse, por si el instalador reinicia a la mitad
+  if (newborn && start > 15000) {
+    newborn = false;
+    char name[monito::NAME_BYTES];
+    Preferences p;
+    if (nombre::leer(name) && p.begin("ajustes", false)) {
+      p.putString("nacio", name);
       p.end();
     }
   }

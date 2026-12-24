@@ -28,6 +28,15 @@ API void clima2(int hi, int lo, int rain, int code) {  // manana; llamar despues
 API void wifi(int s) { app.setWifi(Wifi(s)); }
 API void boton(int down, uint32_t ms) { app.button(down, ms); }
 API void mover(float x, float y, float z, uint32_t ms) { app.motion(x, y, z, ms); }
+static uint8_t sector[NAME_SECTOR];
+API uint8_t* sectorNombre() { return sector; }
+API int nombrar(int newborn) {  // lee el sector igual que la placa
+  char name[NAME_BYTES] = {};
+  const bool ok = readName(sector, name);
+  app.setName(name, newborn);
+  return ok;
+}
+API int saludando() { return app.greeting(); }
 API void pila(int mv) { app.setBattery(0), app.setBattery(mv); }
 API void pilaSigue(int mv) { app.setBattery(mv); }
 API int porcentaje() { return app.battery(); }
