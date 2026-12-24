@@ -1,7 +1,7 @@
 # Monito de escritorio
 
 Un monito con ojos animados, hora, fecha y clima para la placa **Waveshare ESP32-S3-LCD-2**.
-También hay versión para la **Waveshare ESP32-S3-Touch-AMOLED-1.75**, redonda, con touch y sonido (en prueba; ver abajo).
+También hay versión para la **Waveshare ESP32-S3-Touch-AMOLED-1.75**, redonda, con touch y sonido (en prueba).
 Se prueba y se instala desde el navegador: **https://ingenieromucino.github.io/ojos-planos-esp32/**
 
 ## Uso
@@ -59,8 +59,7 @@ Es el mismo monito, con todo lo anterior, y además:
 Tiene una pantalla más, la de sonido: apagado, bajito, normal o fuerte. De 11 pm a 7 am solo suena el fin de la
 concentración. El sonido necesita una bocina en el conector MX1.25 de la placa. Los micrófonos todavía no se usan.
 
-Todavía no se elige desde la página. `scripts/build_site.sh` deja el firmware completo en
-`_site/firmware/monito-touch.bin`, que se escribe en `0x0`.
+Se elige en la página, arriba, en *¿Qué placa tienes?*; también sirve el enlace con `?placa=touch`.
 
 ## WiFi y privacidad
 

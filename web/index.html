@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Monito de escritorio · instálalo desde el navegador</title>
-<meta name="description" content="Un monito con ojos animados, hora y clima para la placa Waveshare ESP32-S3-LCD-2. Pruébalo aquí e instálalo por USB.">
+<meta name="description" content="Un monito con ojos animados, hora y clima para placas Waveshare ESP32-S3, con pantalla rectangular o redonda. Pruébalo aquí e instálalo por USB.">
 <meta name="theme-color" content="#35B5A4">
 <link rel="icon" href="icono.svg" type="image/svg+xml">
 <link rel="preload" href="fuentes/fredoka-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -18,6 +18,15 @@
   <div class="intro">
     <h1>Un monito que te acompaña en el escritorio</h1>
     <p>Mira, parpadea y cambia de humor. Se marea si lo sacudes. También te da la hora, el clima de Zapopan y te ayuda a concentrarte.</p>
+    <fieldset class="placas">
+      <legend>¿Qué placa tienes?</legend>
+      <label><input type="radio" name="placa" value="lcd2" checked>
+        <span class="dibujo" aria-hidden="true"></span>
+        <span><b>Rectangular</b><small>ESP32-S3-LCD-2<br>Se maneja con un botón</small></span></label>
+      <label><input type="radio" name="placa" value="touch">
+        <span class="dibujo redondo" aria-hidden="true"></span>
+        <span><b>Redonda</b><small>ESP32-S3-Touch-AMOLED-1.75<br>Táctil y con sonido · en prueba</small></span></label>
+    </fieldset>
     <p class="acciones"><a class="boton" href="#instalar">Instalar en mi placa</a> <a class="boton claro" href="#wifi">Conectar al WiFi</a></p>
   </div>
 
@@ -29,7 +38,8 @@
     </div>
     <div class="mandos">
       <button id="boot" type="button" class="boot">BOOT</button>
-      <p>Toque corto: cambia de pantalla.<br>Mantenlo 1 segundo: cambia de emoción o ajusta la pantalla que estás viendo.</p>
+      <p data-solo="touch" hidden>Usa la pantalla con el mouse: desliza para cambiar, acarícialo o pícale un ojo. BOOT también sirve.</p>
+      <p data-solo="lcd2">Toque corto: cambia de pantalla.<br>Mantenlo 1 segundo: cambia de emoción o ajusta la pantalla que estás viendo.</p>
     </div>
     <div class="opciones">
       <div role="group" aria-label="Pantalla" id="pantallas">
@@ -42,6 +52,7 @@
         <button type="button" data-pantalla="6" aria-pressed="false">Cumpleaños</button>
         <button type="button" data-pantalla="7" aria-pressed="false">Cuenta regresiva</button>
         <button type="button" data-pantalla="8" aria-pressed="false">Pila</button>
+        <button type="button" data-pantalla="9" data-solo="touch" aria-pressed="false" hidden>Sonido</button>
       </div>
       <div role="group" aria-label="Emoción" id="emociones">
         <button type="button" data-emocion="0" aria-pressed="true">Normal</button>
@@ -75,7 +86,7 @@
       </label>
       <label class="noche"><input type="checkbox" id="noche"> Ver cómo se pone de 11 pm a 7 am</label>
     </div>
-    <p class="aviso tactil">
+    <p class="aviso tactil" data-solo="lcd2">
       <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 22 20.5H2Z"/><path d="M12 10v4.5M12 17.6v.1"/></svg>
       <span><strong>La pantalla no es táctil.</strong> En la placa todo se maneja con el botón BOOT.</span>
     </p>
@@ -86,6 +97,8 @@
 <main>
   <section id="instalar" aria-labelledby="ins-titulo">
     <h2 id="ins-titulo">Instálalo por USB</h2>
+    <p class="aviso" data-solo="lcd2">Vas a instalar en la placa <strong>rectangular</strong>, ESP32-S3-LCD-2. <a href="#hero">Cambiar de placa</a></p>
+    <p class="aviso" data-solo="touch" hidden>Vas a instalar en la placa <strong>redonda</strong>, ESP32-S3-Touch-AMOLED-1.75. Esta versión está en prueba. <a href="#hero">Cambiar de placa</a></p>
     <p class="aviso" id="aviso-navegador"><strong>Usa Chrome o Edge en una computadora.</strong> No funciona desde el celular, Safari ni Firefox.</p>
     <p class="aviso"><strong>Usa un cable USB de datos.</strong> Muchos cables solo cargan: la pantalla prende, pero la computadora no ve la placa.</p>
 
@@ -99,7 +112,7 @@
       </li>
       <li><h3>Conecta la placa</h3><p>Con el cable USB‑C, directo a la computadora.</p></li>
       <li><h3>Presiona Instalar y elige el puerto</h3>
-        <p>Suele llamarse <q>USB JTAG/serial debug unit</q>. Después elige <b lang="en">Install Monito</b>. Si es la primera vez, marca <b lang="en">Erase device</b> y sigue con <b lang="en">Next</b> e <b lang="en">Install</b>. Tarda uno o dos minutos.</p>
+        <p>Suele llamarse <q>USB JTAG/serial debug unit</q>. Después elige <b lang="en">Install Monito<span data-solo="touch" hidden> redondo</span></b>. Si es la primera vez, marca <b lang="en">Erase device</b> y sigue con <b lang="en">Next</b> e <b lang="en">Install</b>. Tarda uno o dos minutos.</p>
         <esp-web-install-button manifest="manifest.json">
           <button slot="activate" class="boton grande" type="button">Instalar</button>
           <p slot="unsupported" class="aviso error">Este navegador no puede instalar. Abre esta página en Chrome o Edge, en una computadora.</p>
@@ -139,7 +152,7 @@
 
   <section id="ayuda" aria-labelledby="ayuda-titulo">
     <h2 id="ayuda-titulo">Si algo no sale</h2>
-    <p><a href="revisar-placa.html">Revisar mi placa</a>: escucha la placa por USB y dice qué le pasa.</p>
+    <p><a href="revisar-placa.html" data-con-placa>Revisar mi placa</a>: escucha la placa por USB y dice qué le pasa.</p>
     <details open>
       <summary>La placa no aparece en la lista</summary>
       <ol>
@@ -154,6 +167,14 @@
       <summary>Se instaló, pero la pantalla quedó negra</summary>
       <p>Desconéctala y conéctala otra vez sin tocar ningún botón. Al encender deben verse un segundo cuatro franjas: roja, verde, azul y blanca.</p>
       <p>Si no salen, presiona Instalar, elige el puerto y abre <b lang="en">Logs &amp; Console</b>. Los mensajes que aparecen ahí dicen si el programa está corriendo.</p>
+    </details>
+    <details>
+      <summary>Se instaló, pero la imagen se ve mal o no hay imagen ni touch</summary>
+      <p>Revisa arriba que elegiste tu placa: cada una lleva su propio programa. Si pusiste el de la otra, no la daña; elige la correcta e instala de nuevo.</p>
+    </details>
+    <details data-solo="touch" hidden>
+      <summary>No se oye nada</summary>
+      <p>La placa necesita una bocina en su conector de 2 pines (MX1.25). Revisa también el volumen en la pantalla de sonido. De 11 pm a 7 am solo suena el fin de la concentración.</p>
     </details>
     <details>
       <summary>No se conecta al WiFi</summary>

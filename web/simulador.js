@@ -1,4 +1,5 @@
 import { sector, limpiar } from "./nombre.js";
+import { placa, alCambiar } from "./placa.js";
 // El simulador corre el mismo codigo C++ de la placa, compilado a WebAssembly.
 const $ = (s) => document.querySelector(s);
 const URL_CLIMA = "https://api.open-meteo.com/v1/forecast?latitude=20.7236&longitude=-103.3848" +
@@ -8,17 +9,39 @@ const DIAS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const formato = new Intl.DateTimeFormat("en-US", { timeZone: "America/Mexico_City", hourCycle: "h23",
   hour: "numeric", minute: "numeric", weekday: "short", day: "numeric", month: "numeric", year: "numeric" });
 
+async function cargar(archivo) {
+  const respuesta = await fetch(archivo);
+  if (!respuesta.ok) throw new Error(archivo + ": " + respuesta.status);
+  return (await WebAssembly.instantiate(await respuesta.arrayBuffer(), {})).instance.exports;
+}
+
+// Las mismas voces de la placa, por la bocina de la computadora
+let audio = null;
+function sonar(m, cual) {
+  if (!cual || !audio || audio.state !== "running" || !m.decir(cual)) return;
+  const trozos = [];
+  while (m.hablando() && trozos.length < 60) trozos.push(new Int16Array(m.memory.buffer, m.oir(), 1600).slice());
+  const b = audio.createBuffer(1, trozos.length * 1600, 16000), datos = b.getChannelData(0), fuerza = m.volumen() * 0.2;
+  trozos.forEach((t, i) => t.forEach((v, k) => { datos[i * 1600 + k] = (v / 32768) * fuerza; }));
+  const fuente = audio.createBufferSource();
+  fuente.buffer = b;
+  fuente.connect(audio.destination);
+  fuente.start();
+}
+
 async function iniciar() {
-  const respuesta = await fetch("monito.wasm");
-  if (!respuesta.ok) throw new Error("monito.wasm: " + respuesta.status);
-  const { instance } = await WebAssembly.instantiate(await respuesta.arrayBuffer(), {});
-  const m = instance.exports;
+  let actual = placa(), m = await cargar(actual.wasm);
   const lienzo = $("#pantalla"), ctx = lienzo.getContext("2d"), boot = $("#boot");
-  m.iniciar(crypto.getRandomValues(new Uint32Array(1))[0]);
-  m.wifi(2);
-  m.disfraz(0);  // en la pagina empieza normal; el disfraz se elige en la lista
-  m.clima(1, 24, 28, 12, 10, 2, 1);
-  m.clima2(26, 11, 40, 3);
+  let clima = [1, 24, 28, 12, 10, 2, 1], manana = [26, 11, 40, 3];
+  const preparar = (disfraz) => {
+    lienzo.width = m.ancho(), lienzo.height = m.alto();
+    m.iniciar(crypto.getRandomValues(new Uint32Array(1))[0]);
+    m.wifi(2);
+    m.disfraz(disfraz);
+    m.clima(...clima);
+    m.clima2(...manana);
+  };
+  preparar(0);  // en la pagina empieza normal; el disfraz se elige en la lista
   let notaClima = "Clima de ejemplo.";
 
   let forzarNoche = null, abajo = false, antes = "";
@@ -39,6 +62,38 @@ async function iniciar() {
   $("#disfraz").addEventListener("change", (e) => { m.disfraz(+e.target.value); m.ponerPantalla(0); });
 
   $("#pila").addEventListener("change", (e) => { m.pila(+e.target.value); m.ponerPantalla(e.target.value === "3560" ? 0 : 8); });
+
+  // Cambio de placa: el mismo monito, con lo que ya se habia elegido
+  alCambiar(async () => {
+    const nueva = placa();
+    try {
+      const otro = await cargar(nueva.wasm);
+      if (placa().id !== nueva.id) return;  // ya eligio otra mientras cargaba
+      const disfraz = m.disfrazElegido();
+      actual = nueva, m = otro, dedo = null;
+      preparar(disfraz);
+      m.pila(+$("#pila").value);
+      reloj();
+      if ($("#nombre").value) nombrar();
+    } catch (e) { fallo(e); }
+  });
+
+  // El dedo, en pixeles de la pantalla simulada
+  let dedo = null, soltado = false;
+  const tocar = (e) => {
+    const r = lienzo.getBoundingClientRect();
+    dedo = [(e.clientX - r.left) / r.width * m.ancho(), (e.clientY - r.top) / r.height * m.alto()].map(Math.floor);
+  };
+  lienzo.addEventListener("pointerdown", (e) => {
+    if (actual.id !== "touch" || e.button) return;
+    audio ??= new AudioContext();
+    audio.resume();
+    lienzo.setPointerCapture(e.pointerId);
+    soltado = false;
+    tocar(e);
+  });
+  lienzo.addEventListener("pointermove", (e) => { if (dedo && !soltado) tocar(e); });
+  for (const ev of ["pointerup", "pointercancel"]) lienzo.addEventListener(ev, () => { soltado = true; });
 
   let espera = 0;
   const nombrar = () => {
@@ -78,8 +133,13 @@ async function iniciar() {
     if (movimiento && s > movimiento[0]) movimiento = null;
     m.mover(...(movimiento ? movimiento[1](s) : [0, 1, 0]), t);
     m.boton(abajo ? 1 : 0, t);
+    if (actual.id === "touch") {
+      m.tocar(dedo ? 1 : 0, ...(dedo ?? [0, 0]), t);
+      if (soltado) dedo = null, soltado = false;  // hasta aqui, para no perder un toque muy rapido
+      sonar(m, m.sonido());
+    }
     const p = m.cuadro(t);
-    ctx.putImageData(new ImageData(new Uint8ClampedArray(m.memory.buffer, p, 320 * 240 * 4), 320, 240), 0, 0);
+    ctx.putImageData(new ImageData(new Uint8ClampedArray(m.memory.buffer, p, m.ancho() * m.alto() * 4), m.ancho(), m.alto()), 0, 0);
     boot.classList.toggle("abajo", abajo);
     const estado = [m.pantalla(), m.emocion(), m.brillo(), m.disfrazElegido()].join();
     if (estado !== antes) {
@@ -97,17 +157,20 @@ async function iniciar() {
     const r = await fetch(URL_CLIMA);
     if (!r.ok) throw new Error("clima " + r.status);
     const d = await r.json(), c = d.current, h = d.daily;
-    m.clima(1, Math.round(c.temperature_2m), Math.round(h.temperature_2m_max[0]), Math.round(h.temperature_2m_min[0]),
-      h.precipitation_probability_max[0] ?? 0, c.weather_code, c.is_day);
-    m.clima2(Math.round(h.temperature_2m_max[1]), Math.round(h.temperature_2m_min[1]),
-      h.precipitation_probability_max[1] ?? 0, h.weather_code[1]);
+    clima = [1, Math.round(c.temperature_2m), Math.round(h.temperature_2m_max[0]), Math.round(h.temperature_2m_min[0]),
+      h.precipitation_probability_max[0] ?? 0, c.weather_code, c.is_day];
+    manana = [Math.round(h.temperature_2m_max[1]), Math.round(h.temperature_2m_min[1]),
+      h.precipitation_probability_max[1] ?? 0, h.weather_code[1]];
+    m.clima(...clima);
+    m.clima2(...manana);
     notaClima = "Clima real de Open‑Meteo.";
   } catch {
     notaClima = "El clima es de ejemplo: Open‑Meteo no respondió.";
   }
 }
-iniciar().catch((e) => {
+function fallo(e) {
   console.error(e);
   $("#pantalla").hidden = true;
   $("#sin-simulador").hidden = false;
-});
+}
+iniciar().catch(fallo);

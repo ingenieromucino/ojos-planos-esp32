@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Arma _site/: pagina + ESP Web Tools + firmware unido (0x0) + manifest.json
+# Arma _site/: pagina + ESP Web Tools + firmware unido (0x0) + un manifest por placa
 # Requiere haber corrido antes `pio run`.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -34,20 +34,21 @@ for p in $PLACAS; do
   0x10000 "$BUILD/firmware.bin"
 done
 
-md5sum _site/firmware/monito.bin | cut -d' ' -f1 > _site/firmware/monito.md5
+for p in $PLACAS; do md5sum "_site/firmware/$p.bin" | cut -d' ' -f1 > "_site/firmware/$p.md5"; done
 
 VERSION="$VERSION" python3 - <<'P'
 import json, os
 v = os.environ["VERSION"]
-json.dump({
-    "name": "Monito",
+for archivo, nombre, firmware in (("manifest", "Monito", "monito"), ("manifest-touch", "Monito redondo", "monito-touch")):
+  json.dump({
+    "name": nombre,
     "version": v,
     "new_install_prompt_erase": True,
     "new_install_improv_wait_time": 15,
     "builds": [{
         "chipFamily": "ESP32-S3",
-        "parts": [{"path": f"firmware/monito.bin?v={v}", "offset": 0}],
+        "parts": [{"path": f"firmware/{firmware}.bin?v={v}", "offset": 0}],
     }],
-}, open("_site/manifest.json", "w"), indent=2)
+}, open(f"_site/{archivo}.json", "w"), indent=2)
 P
 python3 scripts/check_site.py

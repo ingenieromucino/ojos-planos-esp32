@@ -32,11 +32,13 @@ for placa in ("monito", "monito-touch"):
     check(nvs is not None and nvs >= len(img), "el binario no pisa la memoria del WiFi (NVS)")
     check(name is not None and name >= len(img) and int(js[1], 16) == name, "la pagina escribe el nombre en su lugar de la memoria")
 
-m = json.loads((site / "manifest.json").read_text())
-part = m["builds"][0]["parts"][0]
-check(m["builds"][0]["chipFamily"] == "ESP32-S3" and part["offset"] == 0, "manifest ESP32-S3 en 0x0")
-check((site / part["path"].split("?")[0]).is_file(), "el manifest apunta a un archivo que existe")
-for name in ("index.html", "simulador.js", "wifi.js", "monito.wasm"):
+for archivo, placa in (("manifest", "monito"), ("manifest-touch", "monito-touch")):
+    m = json.loads((site / f"{archivo}.json").read_text())
+    part = m["builds"][0]["parts"][0]
+    path = part["path"].split("?")[0]
+    check(m["builds"][0]["chipFamily"] == "ESP32-S3" and part["offset"] == 0, f"{archivo} ESP32-S3 en 0x0")
+    check(path == f"firmware/{placa}.bin" and (site / path).is_file(), f"{archivo} instala {placa}")
+for name in ("index.html", "simulador.js", "wifi.js", "placa.js", "monito.wasm", "monito-redondo.wasm"):
     check((site / name).is_file(), f"incluye {name}")
 check((site / "esp-web-tools/install-button.js").is_file(), "ESP Web Tools incluido")
 sys.exit(bool(errors))
