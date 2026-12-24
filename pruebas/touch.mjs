@@ -58,6 +58,9 @@ const S = { CAMBIO: 2, FELIZ: 3, PIQUETE: 8, RONRONEO: 9, TERMINO: 10 };
   tap(233, 233); assert.equal(m.fase(), 1); hold(); assert.equal(m.fase(), 0);
   tap(233, 233); go(25 * 60000 + 500); assert.ok(heard.has(S.TERMINO)); assert.equal(m.avisando(), 1);
   tap(233, 233); assert.equal(m.avisando(), 0); assert.equal(m.fase(), 2);
+  m.ponerPantalla(3); tap(233, 233); assert.equal(m.recordar(), 30); m.ponerPantalla(CARA); go(5 * 60000);
+  go(29 * 60000, (k) => [233 + 80 * Math.sin(k * 9000), 330]); assert.equal(m.avisando(), 0);  // no sale mientras lo acarician
+  go(9000); assert.equal(m.avisando(), 1); tap(233, 233); assert.equal(m.avisando(), 0);
   console.log("ok   tocar cambia los ajustes y calla el aviso; detener pide dejar el dedo");
 }
 {

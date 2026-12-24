@@ -112,20 +112,31 @@ console.log("ok   de noche la emocion elegida dura 30 s y vuelve el sueño");
   const min = 60000;
   assert.equal(m.recordar(), 0);
   for (const want of [30, 60, 90, 0, 30]) { go(1100, 1); go(100); assert.equal(m.recordar(), want); }
-  m.ponerPantalla(1);
+  m.ponerPantalla(0);
   go(29.9 * min, 0, 100); assert.equal(m.avisando(), 0);
   go(0.2 * min, 0, 100); assert.equal(m.avisando(), 1);
-  go(100, 1); go(100); assert.equal(m.avisando(), 0); assert.equal(m.pantalla(), 1);
+  go(90000, 0, 100); assert.equal(m.avisando(), 1);  // no se quita solo enseguida
+  go(100, 1); go(100); assert.equal(m.avisando(), 0); assert.equal(m.pantalla(), 0);
+  go(30 * min, 0, 100); assert.equal(m.avisando(), 1); go(2.1 * min, 0, 100); assert.equal(m.avisando(), 0);  // maximo 2 minutos
+  // En las demas pantallas espera a que regrese el monito
+  for (const s of [1, 2, 7]) {
+    m.ponerPantalla(s); go(31 * min, 0, 100); assert.equal(m.avisando(), 0); assert.equal(m.pantalla(), s);
+    m.ponerPantalla(0); go(4000); assert.equal(m.avisando(), 0); go(1500); assert.equal(m.avisando(), 1); go(100, 1); go(100);
+  }
+  go(29.5 * min, 0, 100); m.ponerPantalla(6); go(1100, 1); go(100);  // eligiendo cumpleaños: no estorba
+  for (let i = 0; i < 6; i++) { go(100, 1); go(10000, 0, 100); assert.equal(m.avisando(), 0); }
+  go(40000, 0, 100); assert.equal(m.pantalla(), 0); assert.equal(m.avisando(), 1); go(100, 1); go(100);
   m.reloj(1, 23, 30, 3, 23, 12); go(40 * min, 0, 100); assert.equal(m.avisando(), 0);  // de noche espera
-  m.reloj(1, 7, 0, 3, 23, 12); go(200); assert.equal(m.avisando(), 1);
-  go(20000); m.ponerPantalla(2); go(28 * min, 0, 100); go(1100, 1); go(100); assert.equal(m.fase(), 1);
-  go(24 * min, 0, 100); assert.equal(m.avisando(), 0);  // no interrumpe el pomodoro
-  while (m.fase() === 1) go(100);
-  go(1100, 1); go(100); assert.equal(m.fase(), 2);  // el primer toque calla el aviso del pomodoro...
-  assert.equal(m.avisando(), 1);                    // ...y ya en el descanso sale el recordatorio pendiente
-  go(20000); assert.equal(m.avisando(), 0); m.ponerPantalla(3); for (let i = 0; i < 3; i++) { go(1100, 1); go(100); }
-  assert.equal(m.recordar(), 0); go(100 * min, 0, 100); assert.equal(m.avisando(), 0);
-  console.log("ok   recordatorios: se eligen, avisan a tiempo y no interrumpen sueño ni pomodoro");
+  m.reloj(1, 7, 0, 3, 23, 12); go(200); assert.equal(m.avisando(), 1); go(100, 1); go(100);
+  m.ponerPantalla(2); go(100); go(1100, 1); go(100); assert.equal(m.fase(), 1); m.ponerPantalla(0);
+  go(24.5 * min, 0, 100); assert.equal(m.avisando(), 0);
+  m.ponerPantalla(6); while (m.fase() === 1) { go(1000, 0, 100); m.ponerPantalla(6); }
+  go(3000); assert.equal(m.avisando(), 0);  // el aviso del pomodoro tampoco sale mientras se configura
+  m.ponerPantalla(0); go(100); assert.equal(m.avisando(), 1); go(1100, 1); go(100); assert.equal(m.avisando(), 0);
+  go(20 * min, 0, 100); if (m.avisando()) { go(100, 1); go(100); }
+  m.ponerPantalla(3); for (let i = 0; i < 3; i++) { go(1100, 1); go(100); }
+  assert.equal(m.recordar(), 0); m.ponerPantalla(0); go(100 * min, 0, 100); assert.equal(m.avisando(), 0);
+  console.log("ok   recordatorios: se eligen, avisan a tiempo y solo salen sobre el monito");
 }
 
 // Disfraces y color de ojos
@@ -211,6 +222,7 @@ console.log("ok   de noche la emocion elegida dura 30 s y vuelve el sueño");
   go(1500); assert.equal(m.emocion(), 0); assert.equal(m.saludando(), 1); go(8000); assert.equal(m.saludando(), 0);
   m.nombrar(0); go(100); assert.equal(m.emocion(), 0); assert.equal(m.saludando(), 1); go(5000); assert.equal(m.saludando(), 0);
   m.ponerPantalla(8); go(100, 1); go(100); assert.equal(m.pantalla(), 0); assert.equal(m.saludando(), 1);
+  for (let d = 0; d < 50; d++) { t += 86400000; go(100); assert.equal(m.saludando(), 0, `letrero pegado el dia ${d}`); }
   console.log("ok   nombre: nace, saluda y no acepta datos dañados");
 }
 

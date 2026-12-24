@@ -39,7 +39,7 @@ for p in $PLACAS; do md5sum "_site/firmware/$p.bin" | cut -d' ' -f1 > "_site/fir
 VERSION="$VERSION" python3 - <<'P'
 import json, os
 v = os.environ["VERSION"]
-for archivo, nombre, firmware in (("manifest", "Monito", "monito"), ("manifest-touch", "Monito redondo", "monito-touch")):
+for archivo, nombre, firmware in (("manifest", "Momo", "monito"), ("manifest-touch", "Momo redondo", "monito-touch")):
   json.dump({
     "name": nombre,
     "version": v,
